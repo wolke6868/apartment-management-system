@@ -1,0 +1,7 @@
+# Administrator of the ISOLATED TEST instance only (used by scripts/, never by the application).
+[client]
+user=root
+password=CHANGE_ME
+host=127.0.0.1
+port=3307
+protocol=tcp

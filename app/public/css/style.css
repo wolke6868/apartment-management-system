@@ -1,0 +1,604 @@
+/* public/css/style.css */
+
+body, h1, h2, h3, h4, h5, h6, p, a, span, input, button, select, textarea, label {
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 700;
+}
+
+/* 2. Bảo vệ Font Awesome (Icon) không bị đè font */
+.fas, .far, .fab, .fa {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important; /* Icon Solid bắt buộc phải đậm */
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: antialiased;
+    display: inline-block;
+    font-style: normal;
+    font-variant: normal;
+    text-rendering: auto;
+    line-height: 1;
+}
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh; 
+    background: linear-gradient(120deg, #FCF6D9, #E6E1C8, #DDBA7D);
+    background-size: 300% 300%;
+    animation: gradientMove 12s ease infinite;
+    display: flex;
+    flex-direction: column;
+}
+
+@keyframes gradientMove {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+.main-header {
+    background-color: #CF4B00; 
+    padding: 15px 0;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    width: 100%;
+}
+
+.nav-container {
+    width: 850px;
+    max-width: 95%;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.logo {
+    color: white;
+    font-size: 1.5em;
+    font-weight: bold;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.nav-links a {
+    color: white;
+    text-decoration: none;
+    margin-left: 20px;
+    font-weight: bold;
+    padding: 8px 15px;
+    border-radius: 5px;
+    transition: background 0.3s;
+}
+
+.nav-links a:hover {
+    background-color: #9E3700;
+}
+
+.container-main {
+    flex: 1; 
+    display: flex;
+    justify-content: center;
+    align-items: flex-start; 
+    padding-top: 50px;
+    padding-bottom: 50px;
+}
+
+.wrapper {
+    width: 380px;
+    padding: 30px;
+    background: #DDBA7D;
+    border-radius: 15px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.wrapper.main-page {
+    width: 900px; 
+    max-width: 95%;
+}
+
+h2 {
+    text-align: center;
+    color: #8B0000;
+    margin-bottom: 25px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    color: #5C4033;
+}
+
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #A08358;
+    background-color: #ffffff;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+input[type="submit"], input[type="reset"] {
+    width: 48%;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: transform 0.2s;
+}
+
+input[type="submit"] {
+    background-color: #CF4B00;
+    color: white;
+    float: left;
+}
+input[type="submit"]:hover {
+    background-color: #9E3700;
+    transform: scale(1.02);
+}
+
+input[type="reset"] {
+    background-color: #FCF6D9;
+    color: #5C4033;
+    border: 1px solid #A08358;
+    float: right;
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin-top: 25px;
+    background-color: #ffffff;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+}
+
+th {
+    background-color: #CF4B00;
+    color: white;
+    padding: 15px;
+    text-align: left;
+}
+
+td {
+    padding: 12px;
+    border-bottom: 1px solid #eee;
+    color: #333;
+}
+
+tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+tr:hover {
+    background-color: #E6E1C8;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 5px;
+}
+
+.btn1, .btn2, .logout-btn {
+    display: inline-block;
+    padding: 8px 12px;
+    border-radius: 5px;
+    text-decoration: none;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    text-align: center;
+}
+
+.btn1 { background-color: #28a745; } 
+.btn2 { background-color: #dc3545; } 
+.logout-btn { background-color: #CF4B00; float: right; } 
+table.dataTable tbody td {
+        vertical-align: middle !important;
+    }
+
+    /* STYLE CHO NÚT XÓA (Căn giữa icon) */
+    .btn-icon {
+        background: none;
+        border: none;
+        color: #dc3545; /* Màu đỏ */
+        cursor: pointer;
+        
+        /* Tạo hình tròn mờ khi hover */
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        
+        /* Flexbox để căn icon vào chính giữa tâm */
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+    }
+
+    .btn-icon:hover {
+        background-color: #ffebee; /* Nền đỏ nhạt khi di chuột vào */
+        transform: scale(1.1); /* Phóng to nhẹ */
+    }
+
+/* --- FOOTER --- */
+.main-footer {
+    background-color: #5C4033;
+    color: #E6E1C8;
+    text-align: center;
+    padding: 20px 0;
+    margin-top: auto; 
+}
+.main-footer p { margin: 5px 0; }
+.main-footer a { color: #FCF6D9; text-decoration: none; }
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 25px;
+    margin-top: 20px;
+}
+
+.product-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    flex-direction: column;
+}
+
+.product-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.card-img-top {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    background-color: #f9f9f9;
+    border-bottom: 1px solid #eee;
+}
+
+.card-body {
+    padding: 15px;
+    flex-grow: 1;
+}
+
+.card-title {
+    font-size: 1.1rem;
+    font-weight: bold;
+    margin-bottom: 10px;
+    color: #333;
+    white-space: nowrap; 
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card-text {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; /* Giới hạn 2 dòng */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.card-price {
+    color: #d32f2f;
+    font-size: 1.2rem;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.card-footer {
+    padding: 10px 15px;
+    background: #f8f9fa;
+    border-top: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.btn-action {
+    padding: 5px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: 0.2s;
+    border: none;
+    cursor: pointer;
+    display: inline-block;
+}
+
+.btn-edit { background: #e3f2fd; color: #0d6efd; }
+.btn-edit:hover { background: #0d6efd; color: white; }
+
+.btn-delete { background: #fde8e8; color: #dc3545; }
+.btn-delete:hover { background: #dc3545; color: white; }
+
+.btn-buy {
+    width: 100%;
+    background: #CF4B00;
+    color: white;
+    text-align: center;
+    padding: 8px;
+    border-radius: 4px;
+    text-decoration: none;
+    display: block;
+    transition: 0.2s;
+}
+.btn-buy:hover { background: #a03a00; }
+/* =========================================
+   STYLE CHO TRANG QUẢN LÝ NHÂN SỰ (DATATABLES)
+   ========================================= */
+
+/* 1. Tùy chỉnh Header của bảng DataTables */
+table.dataTable thead th {
+    background-color: #CF4B00 !important; /* Màu cam chủ đạo */
+    color: white !important;
+    padding: 12px !important;
+    border: none !important;
+}
+
+/* 2. Badge hiển thị số lượng (Cột "Hiện") */
+.badge-count {
+    background-color: #17a2b8;
+    color: white;
+    padding: 5px 12px;
+    border-radius: 12px;
+    font-weight: bold;
+    font-size: 0.9em;
+    display: inline-block;
+}
+
+/* 3. Thẻ hiển thị tên tòa nhà (Cột "Các tòa nhà quản lý") */
+.building-tag {
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    margin-right: 4px;
+    display: inline-block;
+    margin-bottom: 2px;
+    color: #333;
+    white-space: nowrap; /* Giữ tên tòa nhà trên 1 dòng */
+}
+
+/* 4. Tùy chỉnh giao diện DataTables (Ẩn các phần thừa) */
+.dataTables_wrapper .dataTables_filter { 
+    display: none; /* Ẩn ô tìm kiếm mặc định */
+} 
+.dataTables_wrapper .dataTables_length { 
+    display: none; /* Ẩn dropdown chọn số dòng */
+} 
+.dataTables_wrapper .dataTables_info { 
+    margin-top: 10px; 
+    color: #666; 
+    font-size: 0.9em; 
+} 
+.dataTables_wrapper .dataTables_paginate { 
+    margin-top: 10px; 
+}
+
+/* 5. Style cho nút icon (Nút Xóa) */
+.btn-icon {
+    background: none;
+    border: none;
+    color: #dc3545;
+    cursor: pointer;
+    padding: 5px;
+    transition: transform 0.2s;
+}
+.btn-icon:hover {
+    transform: scale(1.2);
+    color: #a71d2a;
+}
+/* Style chung cho nút icon tròn */
+.btn-icon {
+    width: 35px;
+    height: 35px;
+    border-radius: 50%;
+    border: none;
+    background: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 1.1em;
+}
+
+/* Style riêng cho nút XÓA (Đỏ) */
+.btn-icon.delete {
+    color: #dc3545;
+    background-color: rgba(220, 53, 69, 0.1);
+}
+.btn-icon.delete:hover {
+    background-color: #dc3545;
+    color: white;
+    transform: scale(1.1);
+}
+
+/* Style riêng cho nút GÁN (Xanh) */
+.btn-icon.assign {
+    color: #28a745;
+    background-color: rgba(40, 167, 69, 0.1);
+}
+.btn-icon.assign:hover {
+    background-color: #28a745;
+    color: white;
+    transform: scale(1.1);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column !important; 
+        align-items: flex-start !important; 
+        gap: 15px; 
+    }
+    #btn-add-product {
+        display: block;
+        width: 100%;
+        text-align: center;
+        margin-top: 10px;
+    }
+    .product-grid {
+        grid-template-columns: repeat(2, 1fr) !important; 
+        gap: 10px !important; 
+    }
+    .card-img-top {
+        height: 150px; 
+        padding: 5px;
+    }
+    .card-body {
+        padding: 10px; 
+    }
+    .card-title {
+        font-size: 0.9rem; 
+    }
+    .card-price {
+        font-size: 1rem;
+    }
+    .btn-action {
+        width: 32px;
+        height: 32px;
+        font-size: 0.85rem;
+    }
+}
+/* =========================================
+   STYLE CHO HEADER (LOGO TRÁI - MENU PHẢI)
+   ========================================= */
+
+/* RESET CƠ BẢN (Nếu chưa có) */
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Quicksand', sans-serif;
+    background-color: #FDF5E6;
+}
+
+/* KHUNG HEADER CHÍNH */
+.main-header {
+    background-color: #CF4B00; /* Màu cam chủ đạo */
+    color: white;
+    padding: 15px 0;
+    width: 100%;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+/* CONTAINER CHỨA LOGO VÀ MENU */
+.nav-container {
+    width: 95%;
+    max-width: 1400px;
+    margin: 0 auto;
+    
+    /* FLEXBOX QUAN TRỌNG: Đẩy 2 đầu */
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    flex-wrap: nowrap; /* Không xuống dòng */
+}
+
+/* LOGO */
+.logo {
+    font-size: 1.4em;
+    font-weight: 700;
+    color: white;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap; /* Giữ logo trên 1 dòng */
+}
+.logo i { font-size: 1.2em; }
+
+/* MENU BÊN PHẢI */
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    white-space: nowrap; /* Giữ menu trên 1 dòng */
+}
+
+.nav-links a {
+    text-decoration: none;
+    color: white;
+    font-weight: 500;
+    font-size: 0.95em;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s;
+    padding: 5px 10px;
+    border-radius: 5px;
+}
+
+.nav-links a:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+    transform: translateY(-2px);
+}
+
+/* THÔNG TIN USER (Gạch dọc ngăn cách) */
+.user-info {
+    display: flex;
+    align-items: center;
+    padding-left: 20px;
+    margin-left: 10px;
+    border-left: 1px solid rgba(255,255,255,0.4);
+    height: 30px;
+}
+
+/* FIX VỊ TRÍ NỘI DUNG CHÍNH */
+.wrapper { margin: 0 auto !important; }
+.container-main { display: flex; flex-direction: column; align-items: center; width: 100%; }
+/* =======================================================
+   FIX LỖI LAYOUT CHUẨN (KHÔNG KÉO DÃN KHUNG NỘI DUNG)
+   ======================================================= */
+
+/* 1. Thiết lập chiều cao tối thiểu cho toàn trang là 100% màn hình */
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    /* Dùng scrollbar-gutter để dành sẵn chỗ cho thanh cuộn -> Chống giật */
+    scrollbar-gutter: stable; 
+}
+
+/* 2. Container chính sẽ chiếm phần không gian còn lại để đẩy Footer xuống */
+.container-main {
+    flex: 1; /* Tự động lấp đầy khoảng trống giữa Header và Footer */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start; /* Nội dung luôn nằm trên cùng, không bị căn giữa dọc */
+    padding-bottom: 40px; /* Tạo khoảng cách với Footer */
+    width: 100%;
+}
+
+/* 3. Đảm bảo khung nội dung (Card) không bị kéo dãn xấu xí */
+.wrapper.main-page {
+    /* Bỏ min-height cũ nếu có */
+    min-height: auto !important; 
+    height: fit-content; /* Chiều cao vừa khít với nội dung bên trong */
+    margin-bottom: auto; /* Giúp đẩy footer xuống nếu nội dung ngắn */
+}
+
+/* CSS bổ sung cho Footer (Nếu chưa có) để nó luôn nằm đáy */
+footer {
+    margin-top: auto; /* Đẩy footer xuống đáy cùng */
+    width: 100%;
+}
+@media (max-width: 375px) {
+    .product-grid {
+        grid-template-columns: 1fr !important; 
+    }
+}

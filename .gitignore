@@ -1,0 +1,74 @@
+# ---- Secrets and local configuration (never commit) ----
+.local/
+.env
+.env.*
+*.local
+*.pem
+*.key
+*.pfx
+*.p12
+secrets*
+credentials*
+# Real config files; only the *.example templates in config/ are committed
+config/*.ini
+config/*.cnf
+
+# ---- Runtime, logs, sessions, temporary files ----
+.runtime/
+*.log
+*.err
+*.pid
+sess_*
+*.tmp
+*.temp
+*.swp
+~$*
+
+# ---- Database dumps (only the sanitized schema, seed and migrations are committed) ----
+*.sql
+*.sql.gz
+*.dump
+database-old-sql/
+!database/schema.sql
+!database/seed_demo.sql
+!database/migrations/*.sql
+
+# ---- Backups and archives ----
+backup/
+backups/
+*.bak
+*.old
+*.orig
+*.zip
+*.7z
+*.rar
+
+# ---- User uploads ----
+app/public/uploads/
+app/images/
+app/public/images/avatars/*
+# Own placeholder avatar
+!app/public/images/avatars/default_user.png
+# Third-party icon of unknown licence
+app/public/images/default_user.png
+
+# ---- Personal documents ----
+documents/
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.pdf
+*.csv
+
+# ---- IDE / OS personal files ----
+.vscode/
+.idea/
+*.code-workspace
+.claude/
+CLAUDE.local.md
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,421 @@
+<?php
+// --- 1. LOGIC PHP & CẤU HÌNH (GIỮ NGUYÊN TỪ FILE ADMIN) ---
+// Bản demo chưa cấu hình thanh toán: không có tài khoản ngân hàng, không gọi dịch vụ QR bên ngoài.
+
+function clean_str($str) {
+    $str = preg_replace("/(à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ)/", "a", $str);
+    $str = preg_replace("/(è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ)/", "e", $str);
+    $str = preg_replace("/(ì|í|ị|ỉ|ĩ)/", "i", $str);
+    $str = preg_replace("/(ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ)/", "o", $str);
+    $str = preg_replace("/(ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ)/", "u", $str);
+    $str = preg_replace("/(ỳ|ý|ỵ|ỷ|ỹ)/", "y", $str);
+    $str = preg_replace("/(đ)/", "d", $str);
+    $str = preg_replace("/(À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ)/", "A", $str);
+    $str = preg_replace("/(È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ)/", "E", $str);
+    $str = preg_replace("/(Ì|Í|Ị|Ỉ|Ĩ)/", "I", $str);
+    $str = preg_replace("/(Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ)/", "O", $str);
+    $str = preg_replace("/(Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ)/", "U", $str);
+    $str = preg_replace("/(Ỳ|Ý|Ỵ|Ỷ|Ỹ)/", "Y", $str);
+    $str = preg_replace("/(Đ)/", "D", $str);
+    return str_replace(' ', '', $str);
+}
+
+$resident_name = isset($data['head']) ? clean_str($data['head']->fullname) : 'CuDan';
+$room_num = $data['room']->full_room_name;
+$bill_date = date('m-Y'); 
+$memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
+?>
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý: <?php echo $data['room']->full_room_name; ?></title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* --- STYLE MANAGER (SIDEBAR + MODERN UI) --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Quicksand', sans-serif; }
+        body { background-color: #f5f7fa; display: flex; height: 100vh; overflow: hidden; }
+
+        /* SIDEBAR */
+        .sidebar { width: 280px; background-color: #7994a0; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; color: white; flex-shrink: 0; }
+        .avatar-container { width: 100px; height: 100px; border-radius: 50%; background: white; overflow: hidden; margin-bottom: 30px; border: 3px solid rgba(255,255,255,0.3); }
+        .avatar-container img { width: 100%; height: 100%; object-fit: cover; }
+        .menu-group { width: 100%; display: flex; flex-direction: column; gap: 15px; }
+        .menu-btn { background: white; color: #5d7580; border: none; padding: 10px 20px; border-radius: 25px; font-weight: 600; text-align: center; text-decoration: none; transition: transform 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: block; }
+        .menu-btn:hover { transform: translateY(-2px); background: #f0f0f0; }
+        .menu-btn.active { background: #d35400; color: white; }
+        .logout-btn { margin-top: auto; background: white; color: #5d7580; }
+
+        /* MAIN CONTENT */
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; display: flex; flex-direction: column; background: #eef2f5; }
+        
+        /* HEADER */
+        .page-header { background: #34495e; color: white; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; align-items: center; justify-content: space-between; }
+        .room-title { font-size: 1.2rem; font-weight: bold; }
+        .badge-status { background: white; color: #5d7580; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; margin-left: 10px; font-weight: bold;}
+
+        /* LAYOUT GRID 2 CỘT */
+        .detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-top: 20px; }
+        .col-left { display: flex; flex-direction: column; gap: 20px; }
+        .col-right { display: flex; flex-direction: column; gap: 20px; }
+
+        /* CARD BOX (GIỐNG ADMIN NHƯNG MODERN HƠN) */
+        .card-box { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid white; position: relative; }
+        .card-title { font-size: 1rem; font-weight: bold; color: #2c3e50; margin-bottom: 15px; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+        .card-title i { color: #5d7580; }
+
+        /* ELEMENTS TỪ FILE ADMIN ĐƯỢC STYLE LẠI CHO MANAGER */
+        .water-table { width: 100%; font-size: 0.9em; border-collapse: collapse; margin-top: 10px; }
+        .water-table th { text-align: left; padding: 8px; border-bottom: 1px solid #eee; color: #7f8c8d; }
+        .water-table td { padding: 8px; border-bottom: 1px dashed #eee; color: #444; }
+        .form-control { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; outline: none; }
+        
+        .price-config { display: flex; gap: 10px; background: #f9f9f9; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px dashed #ddd; }
+        .price-col { flex: 1; } 
+        .price-col label { font-size: 0.75rem; color: #888; display: block; margin-bottom: 3px; }
+        
+        /* BILL STYLES */
+        .bill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 15px; }
+        .bill-item { display: flex; justify-content: space-between; font-size: 0.9rem; color: #555; padding: 5px 0; border-bottom: 1px dashed #eee; }
+        .bill-item b { color: #333; }
+        .total-bill-display { font-size: 1.8rem; color: #c0392b; font-weight: 700; text-align: right; }
+
+        /* MODAL (Copy y nguyên CSS Modal từ Admin sang đây) */
+        .custom-modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal-content { background-color: #fff; padding: 25px; border-radius: 12px; width: 500px; max-width: 90%; animation: slideDown 0.3s ease-out; position: relative; }
+        @keyframes slideDown { from {transform: translateY(-50px); opacity: 0;} to {transform: translateY(0); opacity: 1;} }
+        
+        /* Receipt Modal Specifics */
+        #receiptModal .modal-content { width: 850px; max-width: 95%; padding: 0; display: flex; flex-direction: column; }
+        .receipt-body { display: flex; flex-direction: row; }
+        .receipt-details { flex: 1.5; padding: 30px; border-right: 2px dashed #eee; }
+        .receipt-qr { flex: 1; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f9f9f9; }
+        .receipt-title { text-align: center; font-size: 1.6em; font-weight: bold; color: #333; margin-bottom: 25px; text-transform: uppercase; letter-spacing: 1px; }
+        .receipt-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 1em; color: #555; }
+        .receipt-line.header { font-weight: bold; color: #000; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; margin-top: 20px; }
+        .receipt-total { font-size: 1.5em; color: #dc3545; font-weight: bold; text-align: right; margin-top: 25px; border-top: 2px solid #333; padding-top: 15px; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #receiptModal, #receiptModal * { visibility: visible; }
+            #receiptModal { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: white; z-index: 99999; display: block !important; }
+            .modal-content { box-shadow: none; border: none; width: 100% !important; }
+            .no-print { display: none !important; }
+        }
+
+        /* Buttons */
+        .btn-update { font-size: 0.8rem; color: #7f8c8d; text-decoration: none; border: 1px solid #ddd; padding: 2px 8px; border-radius: 4px; }
+        .btn-blue { background: #3498db; color: white; border: none; padding: 0 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-confirm-pay { background: #27ae60; color: white; border: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; float: right; margin-left: 10px; display: flex; align-items: center; gap: 5px; }
+        .btn-print { background: #95a5a6; color: white; border: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; float: right; display: flex; align-items: center; gap: 5px; }
+    </style>
+</head>
+<body>
+
+    <?php 
+        $active = 'apartments'; 
+        require_once APPROOT . '/views/inc/sidebar_manager.php'; 
+    ?>
+
+    <div class="main-content">
+        
+        <div class="page-header">
+            <div class="room-title">
+                Phòng <?php echo $data['room']->full_room_name; ?>
+                <span class="badge-status"><?php echo ($data['room']->status == 'rented') ? 'Đang thuê' : 'Trống'; ?></span>
+            </div>
+            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['room']->building_id; ?>" style="color: white; text-decoration: none; font-size: 0.9em;">
+                <i class="fas fa-arrow-left"></i> Quay lại
+            </a>
+        </div>
+
+        <?php flash('msg_flash'); ?>
+
+        <div class="detail-grid">
+            
+            <div class="col-left">
+                
+                <div class="card-box">
+                    <div class="card-title">
+                        <span><i class="fas fa-users"></i> Thông tin cư dân</span>
+                        <?php if(!empty($data['head'])): ?>
+                            <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['head']->id; ?>?building_id=<?php echo $data['room']->building_id; ?>" class="btn-update"><i class="fas fa-edit"></i> Cập nhật</a>
+                        <?php endif; ?>
+                    </div>
+                    <?php if(!empty($data['head'])): ?>
+                        <div style="display: flex; gap: 15px; align-items: center;">
+                            <img src="<?php echo URLROOT; ?>/public/images/avatars/default_user.png" style="width: 60px; height: 60px; border-radius: 50%; background: #eee;">
+                            <div>
+                                <div style="font-weight: bold; font-size: 1.1em; color: #333;"><?php echo $data['head']->fullname; ?> <span style="background: #27ae60; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em;">Chủ hộ</span></div>
+                                <div style="color: #555; font-size: 0.95em;"><i class="fas fa-phone-alt"></i> <?php echo $data['head']->phone; ?></div>
+                                <div style="color: #777; font-size: 0.9em;"><i class="far fa-envelope"></i> <?php echo $data['head']->email; ?></div>
+                            </div>
+                        </div>
+                        <?php if(!empty($data['residents'])): ?>
+                            <div style="margin-top: 15px; border-top: 1px dashed #eee; padding-top: 10px;">
+                                <?php foreach($data['residents'] as $res): if($res->id == $data['head']->id) continue; ?>
+                                    <div style="font-size: 0.9em; color: #555; display: flex; justify-content: space-between; margin-top: 5px;">
+                                        <span>- <?php echo $res->fullname; ?></span>
+                                        <span style="color: #888;"><?php echo $res->phone; ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <div style="text-align: center; color: #999; font-style: italic;">Chưa có thông tin chủ hộ.</div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="card-box">
+                    <div class="card-title"><span><i class="fas fa-tint"></i> Quản lý Nước T<?php echo date('m'); ?></span></div>
+                    
+                    <form action="<?php echo URLROOT; ?>/residents/save_utility" method="POST">
+                        <input type="hidden" name="room_id" value="<?php echo $data['room']->id; ?>">
+                        <input type="hidden" name="month" value="<?php echo $data['utility']['month']; ?>">
+                        <input type="hidden" name="elec_old" value="0"><input type="hidden" name="elec_new" value="0"><input type="hidden" name="water_old" value="0">
+
+                        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                            <div style="flex: 1;">
+                                <label style="font-size: 0.8em; font-weight: bold; color: #555;">Số mới (m³):</label>
+                                <input type="number" name="water_new" class="form-control" value="<?php echo $data['utility']['usage_water']; ?>" style="border-color: #3498db; color: #3498db; font-weight: bold;">
+                            </div>
+                            <button type="submit" class="btn-blue" style="margin-top: 19px;"><i class="fas fa-save"></i></button>
+                        </div>
+
+                        <div class="price-config">
+                            <div class="price-col"><label>Mức 1</label><input type="number" name="price_lv1" class="form-control" value="<?php echo $data['utility']['prices']['lv1']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                            <div class="price-col"><label>Mức 2</label><input type="number" name="price_lv2" class="form-control" value="<?php echo $data['utility']['prices']['lv2']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                            <div class="price-col"><label>Ngoài</label><input type="number" name="price_lv3" class="form-control" value="<?php echo $data['utility']['prices']['lv3']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                        </div>
+                        <div style="font-size: 0.75rem; color: #888; font-style: italic; margin-bottom: 10px;">* Lưu ý: Thay đổi đơn giá áp dụng cho toàn tòa nhà.</div>
+
+                        <?php if(!empty($data['utility']['detail_water'])): ?>
+                            <table class="water-table">
+                                <thead><tr><th>Mức</th><th style="text-align: center;">SL</th><th style="text-align: right;">Đơn giá</th><th style="text-align: right;">Thành tiền</th></tr></thead>
+                                <tbody>
+                                    <?php foreach($data['utility']['detail_water'] as $row): ?>
+                                    <tr>
+                                        <td><?php echo $row['name']; ?></td>
+                                        <td style="text-align: center; font-weight: bold;"><?php echo $row['vol']; ?></td>
+                                        <td style="text-align: right;"><?php echo number_format($row['price']); ?></td>
+                                        <td style="text-align: right;"><?php echo number_format($row['total']); ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                    <tr style="font-weight: bold; color: #2980b9; background: #f0f8ff;">
+                                        <td colspan="3" style="text-align: right; border-bottom: none;">TỔNG TIỀN NƯỚC:</td>
+                                        <td style="text-align: right; border-bottom: none;"><?php echo number_format($data['bill']['water']); ?> đ</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </form>
+                </div>
+
+                <?php 
+                    $is_paid = ($data['bill']['status'] == 1);
+                    $status_color = $is_paid ? '#27ae60' : '#c0392b';
+                    $status_text = $is_paid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN';
+                ?>
+                <div class="card-box" style="border-top: 5px solid <?php echo $status_color; ?>;">
+                    <div class="card-title" style="color: <?php echo $status_color; ?>;">
+                        <span><i class="fas fa-file-invoice-dollar"></i> HÓA ĐƠN T<?php echo date('m/Y'); ?> - <?php echo $status_text; ?></span>
+                    </div>
+                    
+                    <div class="bill-grid">
+                        <div class="bill-item"><span><i class="fas fa-home"></i> Tiền phòng:</span> <b><?php echo number_format($data['bill']['rent']); ?> đ</b></div>
+                        <div class="bill-item"><span><i class="fas fa-tint"></i> Tiền Nước:</span> <b><?php echo number_format($data['bill']['water']); ?> đ</b></div>
+                        <div class="bill-item"><span><i class="fas fa-concierge-bell"></i> Dịch vụ:</span> <b><?php echo number_format($data['bill']['service']); ?> đ</b></div>
+                        <div class="bill-item"><span><i class="fas fa-parking"></i> Phí gửi xe:</span> <b><?php echo number_format($data['bill']['vehicle']); ?> đ</b></div>
+                        <div class="bill-item"><span><i class="fas fa-broom"></i> Phí Quản lý:</span> <b><?php echo number_format($data['bill']['management']); ?> đ</b></div>
+                        <div class="bill-item"><span><i class="fas fa-bolt"></i> Tiền Điện:</span> <span style="font-style: italic; color: #999;">Thu trực tiếp bởi EVN</span></div>
+                    </div>
+
+                    <div style="border-top: 1px dashed #ddd; padding-top: 15px; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <span style="font-size: 0.9rem; color: #666;">TỔNG CỘNG:</span>
+                            <div class="total-bill-display"><?php echo number_format($data['bill']['total']); ?> đ</div>
+                        </div>
+                        <div>
+                            <button class="btn-print" onclick="document.getElementById('receiptModal').style.display='flex'"><i class="fas fa-print"></i> Hóa đơn</button>
+                            <?php if(!$is_paid): ?>
+                                <button class="btn-confirm-pay" onclick="document.getElementById('paymentConfirmModal').style.display='flex'">
+                                    <i class="fas fa-check-circle"></i> Xác nhận Thu
+                                </button>
+                            <?php else: ?>
+                                <button class="btn-confirm-pay" style="background: #ccc; cursor: default;">Đã thanh toán</button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="col-right">
+                
+                <div class="card-box" style="border-left: 4px solid #9b59b6;">
+                    <div class="card-title">
+                        <span><i class="fas fa-motorcycle"></i> Phương tiện</span>
+                        <span style="font-size: 0.8em; background: #f3e5f5; color: #6f42c1; padding: 2px 8px; border-radius: 10px;"><?php echo count($data['vehicles']); ?> xe</span>
+                    </div>
+                    <?php if(empty($data['vehicles'])): ?>
+                        <div style="text-align: center; color: #999; font-style: italic;">Chưa có xe.</div>
+                    <?php else: ?>
+                        <table style="width: 100%; font-size: 0.9em; border-collapse: collapse;">
+                            <?php foreach($data['vehicles'] as $v): ?>
+                            <tr style="border-bottom: 1px dashed #eee;">
+                                <td style="padding: 8px 0;"><b><?php echo $v->license_plate; ?></b><br><span style="color:#888; font-size: 0.85em;"><?php echo $v->brand; ?></span></td>
+                                <td style="text-align: right; color: #555; font-weight: bold;"><?php echo number_format($v->parking_fee); ?></td>
+                                <td style="text-align: right; width: 20px;"><a href="javascript:void(0)" onclick="openDeleteModal('<?php echo URLROOT; ?>/residents/delete_vehicle/<?php echo $v->id; ?>')" style="color: #dc3545;"><i class="fas fa-times"></i></a></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </table>
+                    <?php endif; ?>
+                    <?php if(!empty($data['head'])): ?>
+                        <div style="text-align: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #eee;">
+                            <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['head']->id; ?>?building_id=<?php echo $data['room']->building_id; ?>#vehicle-section" style="color: #9b59b6; font-size: 0.85em; font-weight: bold; text-decoration: none;">+ Đăng ký xe</a>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="card-box" style="border-left: 4px solid #2ecc71;">
+                    <div class="card-title"><span><i class="fas fa-building"></i> Phí Quản lý</span></div>
+                    <form action="<?php echo URLROOT; ?>/residents/save_management" method="POST">
+                        <input type="hidden" name="room_id" value="<?php echo $data['room']->id; ?>">
+                        <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                            <div style="flex: 1;"><label style="font-size: 0.75em; color: #888;">Diện tích</label><input type="text" id="auto_area" value="<?php echo $data['management']['area']; ?>" class="form-control" readonly style="background: #eee;"></div>
+                            <div style="flex: 1.5;"><label style="font-size: 0.75em; color: #888;">Đơn giá</label><input type="number" name="management_price" id="auto_price" value="<?php echo $data['management']['price']; ?>" class="form-control" oninput="calculateManagementFee()"></div>
+                            <button type="submit" class="btn-blue" style="margin-top: 18px; background: #27ae60;"><i class="fas fa-save"></i></button>
+                        </div>
+                        <div style="text-align: right; font-size: 0.9rem;">Thành tiền: <b id="auto_total" style="color: #27ae60;"><?php echo number_format($data['management']['total']); ?> đ</b></div>
+                    </form>
+                </div>
+
+                <div class="card-box" style="border-left: 4px solid #e67e22;">
+                    <div class="card-title">
+                        <span><i class="fas fa-concierge-bell"></i> Dịch vụ khác</span>
+                        <button onclick="document.getElementById('serviceAssignModal').style.display='flex'" style="border: none; background: none; color: #555; cursor: pointer; font-size: 0.9em;"><i class="fas fa-cog"></i> Cài đặt</button>
+                    </div>
+                    <?php if(empty($data['registered_services'])): ?>
+                        <div style="text-align: center; color: #ccc;">Chưa đăng ký.</div>
+                    <?php else: ?>
+                        <ul style="list-style: none; padding: 0;">
+                            <?php foreach($data['registered_services'] as $sv): ?>
+                                <li style="display: flex; justify-content: space-between; font-size: 0.9em; padding: 5px 0; border-bottom: 1px dashed #eee;">
+                                    <span><?php echo $sv->name; ?></span>
+                                    <b><?php echo number_format($sv->price); ?></b>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="receiptModal" class="custom-modal">
+        <div class="modal-content">
+            <button onclick="document.getElementById('receiptModal').style.display='none'" class="no-print" style="position: absolute; right: 10px; top: 10px; border: none; background: none; font-size: 1.5em; cursor: pointer;">&times;</button>
+            <div class="receipt-body">
+                <div class="receipt-details">
+                    <div class="receipt-title">PHIẾU THU TIỀN NHÀ</div>
+                    <div style="text-align: center; color: #666; margin-bottom: 20px; font-style: italic;">Tháng <?php echo date('m/Y'); ?></div>
+                    <div class="receipt-line"><span>Phòng:</span> <b><?php echo $data['room']->full_room_name; ?></b></div>
+                    <div class="receipt-line"><span>Khách thuê:</span> <b><?php echo $data['head']->fullname ?? 'Khách'; ?></b></div>
+                    <div class="receipt-line header">CHI TIẾT THANH TOÁN</div>
+                    <div class="receipt-line"><span>Tiền phòng:</span> <span><?php echo number_format($data['bill']['rent']); ?></span></div>
+                    <div class="receipt-line"><span>Tiền nước:</span> <span><?php echo number_format($data['bill']['water']); ?></span></div>
+                    <div class="receipt-line"><span>Phí quản lý:</span> <span><?php echo number_format($data['bill']['management']); ?></span></div>
+                    <div class="receipt-line"><span>Gửi xe:</span> <span><?php echo number_format($data['bill']['vehicle']); ?></span></div>
+                    <div class="receipt-line"><span>Dịch vụ khác:</span> <span><?php echo number_format($data['bill']['service']); ?></span></div>
+                    <div class="receipt-total">TỔNG: <?php echo number_format($data['bill']['total']); ?> VNĐ</div>
+                    <div style="margin-top: 30px; font-size: 0.85em; font-style: italic; color: #666;">* Nội dung CK: <b><?php echo $memo; ?></b></div>
+                </div>
+                <div class="receipt-qr">
+                    <div style="font-weight: bold; margin-bottom: 10px; color: #004085;">THANH TOÁN</div>
+                    <div style="font-size: 0.9em; text-align: center; color: #555;">Chức năng thanh toán QR chưa được cấu hình trong bản demo.</div>
+                </div>
+            </div>
+            <div style="padding: 15px; background: #eee; text-align: right;" class="no-print">
+                <button onclick="window.print()" style="padding: 10px 25px; background: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-right: 10px;"><i class="fas fa-print"></i> IN PHIẾU</button>
+                <button onclick="document.getElementById('receiptModal').style.display='none'" style="padding: 10px 20px; background: #6c757d; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="serviceAssignModal" class="custom-modal">
+        <div class="modal-content">
+            <div style="border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between;">
+                <h3 style="margin: 0; color: #e67e22;">Đăng ký Dịch vụ</h3>
+                <span onclick="document.getElementById('serviceAssignModal').style.display='none'" style="cursor: pointer; font-size: 1.5em;">&times;</span>
+            </div>
+            <form action="<?php echo URLROOT; ?>/residents/save_services" method="POST">
+                <input type="hidden" name="room_id" value="<?php echo $data['room']->id ?? ''; ?>">
+                <div style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;">
+                    <?php if(empty($data['all_services'])): ?><p style="color: #999; text-align: center;">Chưa có dịch vụ nào.</p>
+                    <?php else: ?><table style="width: 100%;"><?php foreach($data['all_services'] as $sv): 
+                        $is_checked = '';
+                        if(!empty($data['registered_services'])) { foreach($data['registered_services'] as $reg) { if($reg->id == $sv->id) { $is_checked = 'checked'; break; } } }
+                    ?><tr style="border-bottom: 1px solid #f0f0f0;"><td style="padding: 10px 0; width: 30px;"><input type="checkbox" name="services[]" value="<?php echo $sv->id; ?>" <?php echo $is_checked; ?> style="transform: scale(1.3); cursor: pointer;"></td><td style="padding: 10px 0; font-weight: bold; color: #333;"><?php echo $sv->name; ?></td><td style="padding: 10px 0; text-align: right; color: #28a745; font-weight: bold;"><?php echo number_format($sv->price); ?></td></tr><?php endforeach; ?></table><?php endif; ?>
+                </div>
+                <div style="text-align: right;"><button type="submit" style="background: #e67e22; color: white; padding: 10px 25px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">Lưu thay đổi</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="deleteConfirmModal" class="custom-modal">
+        <div class="modal-content" style="width: 400px; text-align: center;">
+            <div style="margin-bottom: 15px; font-size: 3em; color: #dc3545;"><i class="fas fa-exclamation-circle"></i></div>
+            <h3 style="margin: 0 0 10px; color: #333;">Xác nhận xóa?</h3>
+            <p style="color: #666; margin-bottom: 25px;">Bạn có chắc chắn muốn xóa phương tiện này?</p>
+            <div style="display: flex; justify-content: center; gap: 10px;"><button onclick="closeDeleteModal()" style="padding: 10px 20px; background: #eee; border: none; border-radius: 6px; cursor: pointer;">Hủy bỏ</button><a id="btnConfirmDelete" href="#" style="padding: 10px 20px; background: #dc3545; color: white; border: none; border-radius: 6px; text-decoration: none; font-weight: bold;">Đồng ý Xóa</a></div>
+        </div>
+    </div>
+
+    <div id="paymentConfirmModal" class="custom-modal">
+        <div class="modal-content" style="width: 450px; text-align: center;">
+            <form action="<?php echo URLROOT; ?>/residents/confirm_payment" method="POST">
+                <input type="hidden" name="room_id" value="<?php echo $data['room']->id; ?>">
+                <input type="hidden" name="month" value="<?php echo $data['utility']['month']; ?>">
+                <input type="hidden" name="total_money" value="<?php echo $data['bill']['total']; ?>">
+                <div style="margin-bottom: 15px; font-size: 3em; color: #28a745;"><i class="fas fa-check-circle"></i></div>
+                <h3 style="margin: 0 0 10px; color: #333;">Xác nhận thu tiền?</h3>
+                <p style="color: #666; margin-bottom: 25px;">Xác nhận đã nhận đủ: <b style="color: #dc3545; font-size: 1.2em;"><?php echo number_format($data['bill']['total']); ?> đ</b></p>
+                <div style="display: flex; justify-content: center; gap: 10px;">
+                    <button type="button" onclick="document.getElementById('paymentConfirmModal').style.display='none'" style="padding: 10px 20px; background: #eee; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Hủy bỏ</button>
+                    <button type="submit" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">Đồng ý</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openDeleteModal(url) { document.getElementById('btnConfirmDelete').href = url; document.getElementById('deleteConfirmModal').style.display = 'flex'; }
+        function closeDeleteModal() { document.getElementById('deleteConfirmModal').style.display = 'none'; }
+        window.onclick = function(event) {
+            var ms = document.getElementById('serviceAssignModal');
+            var md = document.getElementById('deleteConfirmModal');
+            var mr = document.getElementById('receiptModal');
+            var mp = document.getElementById('paymentConfirmModal');
+            if (event.target == ms) ms.style.display = "none";
+            if (event.target == md) md.style.display = "none";
+            if (event.target == mr) mr.style.display = "none";
+            if (event.target == mp) mp.style.display = "none";
+        }
+        function calculateManagementFee() {
+            var area = document.getElementById('auto_area').value;
+            var price = document.getElementById('auto_price').value;
+            var numArea = area ? parseFloat(area) : 0;
+            var numPrice = price ? parseFloat(price) : 0;
+            var total = numArea * numPrice;
+            var formattedTotal = new Intl.NumberFormat('vi-VN').format(total);
+            document.getElementById('auto_total').innerText = formattedTotal + ' đ';
+        }
+    </script>
+
+</body>
+</html>
