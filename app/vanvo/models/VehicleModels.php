@@ -32,7 +32,7 @@ class VehicleModels extends Database {
         $this->db->query("SELECT v.*, r.fullname, r.phone, a.full_room_name 
                           FROM vehicles v 
                           LEFT JOIN residents r ON v.resident_id = r.id 
-                          LEFT JOIN apartments a ON a.resident_id = r.id
+                          LEFT JOIN apartments a ON a.resident_id = r.id AND a.building_id = v.building_id
                           WHERE v.basement_id = :bid 
                           ORDER BY v.created_at DESC");
         

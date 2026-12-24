@@ -3,18 +3,11 @@ class DashboardControllers extends Controller {
     
     // 1. HÀM INDEX: CỔNG PHÂN LOẠI NGƯỜI DÙNG
     public function index() {
-        // Kiểm tra xem đã đăng nhập chưa
-        if (!isset($_SESSION['user_id'])) {
-            header('location: ' . URLROOT . '/users/login');
-            exit;
-        }
-
-        // Lấy vai trò người dùng (chuẩn hóa về chữ thường)
-        $role = strtolower($_SESSION['role'] ?? '');
+        // Đăng nhập + vai trò hợp lệ (đọc lại từ DB)
+        $user = Auth::requireLogin();
 
         // Phân loại và chuyển hướng đến Dashboard tương ứng
-        switch ($role) {
-            case 'super_admin':
+        switch ($user->role) {
             case 'admin':
                 $this->adminDashboard();
                 break;
@@ -26,12 +19,6 @@ class DashboardControllers extends Controller {
             case 'resident':
                 $this->residentDashboard();
                 break;
-
-            default:
-                // Nếu vai trò không hợp lệ -> Đăng xuất
-                session_destroy();
-                header('location: ' . URLROOT . '/users/login');
-                exit;
         }
     }
 

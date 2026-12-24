@@ -4,6 +4,7 @@ class ServicesControllers extends Controller {
     private $buildingModel;
 
     public function __construct() {
+        Auth::requireRole(Auth::ADMIN, Auth::MANAGER);
         $this->serviceModel = $this->model('Service'); // Tự động load ServiceModels
         $this->buildingModel = $this->model('Building');
     }
@@ -29,10 +30,9 @@ class ServicesControllers extends Controller {
             header('location: ' . URLROOT . '/apartments');
             exit;
         }
-        $building_id = $_GET['building_id'];
+        $building = Auth::requireBuilding($_GET['building_id']);
         
-        $services = $this->serviceModel->getServicesByBuilding($building_id);
-        $building = $this->buildingModel->getBuildingById($building_id);
+        $services = $this->serviceModel->getServicesByBuilding($building->id);
 
         $data = [
             'services' => $services,
@@ -49,8 +49,9 @@ class ServicesControllers extends Controller {
     // XỬ LÝ THÊM
     public function add() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+            $building = Auth::requireBuilding($_POST['building_id'] ?? null);
             $data = [
-                'building_id' => $_POST['building_id'],
+                'building_id' => (int)$building->id,
                 'name' => trim($_POST['name']),
                 'description' => trim($_POST['description']),
                 'price' => str_replace(',', '', $_POST['price']), // Xử lý nếu nhập dấu phẩy
@@ -69,9 +70,12 @@ class ServicesControllers extends Controller {
     // XỬ LÝ SỬA
     public function update() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $building_id = $_POST['building_id'];
+            $service = Auth::requireService($_POST['id'] ?? null);
+            $building_id = (int)$service->building_id;
+            // The form's building_id must match the service: a service never moves between buildings.
+            Auth::allow(Auth::id($_POST['building_id'] ?? null) === $building_id);
             $data = [
-                'id' => $_POST['id'],
+                'id' => (int)$service->id,
                 'name' => trim($_POST['name']),
                 'description' => trim($_POST['description']),
                 'price' => str_replace(',', '', $_POST['price']),
@@ -89,8 +93,11 @@ class ServicesControllers extends Controller {
 
     // XỬ LÝ XÓA
     public function delete($id) {
+        $service = Auth::requireService($id);
+        $id = (int)$service->id;
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $building_id = $_POST['return_building'];
+            $building_id = (int)$service->building_id;
             if ($this->serviceModel->deleteService($id)) {
                 flash('msg_flash', 'Đã xóa dịch vụ.', 'success');
             } else {

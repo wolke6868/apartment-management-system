@@ -2,9 +2,7 @@
 class BuildingsControllers extends Controller {
     public function __construct() {
         // Chỉ Admin mới được vào
-        if (!isset($_SESSION['role']) || $_SESSION['role'] != 'admin') {
-            header('location: ' . URLROOT . '/users/login');
-        }
+        Auth::requireRole(Auth::ADMIN);
         
         $this->buildingModel = $this->model('Building');
     }
@@ -64,6 +62,8 @@ class BuildingsControllers extends Controller {
     // ... (Giữ nguyên các hàm cũ) ...
 
     public function edit($id) {
+        $id = (int)Auth::requireBuilding($id)->id;
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
 
@@ -111,13 +111,14 @@ class BuildingsControllers extends Controller {
 
         // --- GET REQUEST ---
         $building = $this->buildingModel->getBuildingById($id);
-        if (!$building) { header('location: ' . URLROOT . '/buildings'); exit; }
 
         $data = ['building' => $building];
         $this->view('buildings/edit', $data);
     }
     // 3. XÓA TÒA NHÀ
     public function delete($id) {
+        $id = (int)Auth::requireBuilding($id)->id;
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             // Thực hiện xóa
             if ($this->buildingModel->deleteBuilding($id)) {

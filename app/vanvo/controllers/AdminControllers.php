@@ -2,9 +2,7 @@
 class AdminControllers extends Controller {
     public function __construct() {
         // Chặn nếu không phải Admin
-        if (!isset($_SESSION['role']) || $_SESSION['role'] != 'admin') {
-            header('location: ' . URLROOT . '/users/login');
-        }
+        Auth::requireRole(Auth::ADMIN);
     }
 
     public function dashboard() {

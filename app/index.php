@@ -6,6 +6,7 @@ require_once 'vanvo/config/Controller.php';
 require_once 'vanvo/config/App.php';
 require_once 'vanvo/helpers/Csrf.php';
 require_once 'vanvo/helpers/SessionHelper.php';
+require_once 'vanvo/helpers/Auth.php';
 // Khởi chạy App
 $init = new App();
 ?>

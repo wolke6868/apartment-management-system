@@ -1,9 +1,7 @@
 <?php
 class ManagersControllers extends Controller {
     public function __construct() {
-        if (!isset($_SESSION['role']) || $_SESSION['role'] != 'admin') {
-            header('location: ' . URLROOT . '/users/login');
-        }
+        Auth::requireRole(Auth::ADMIN);
         $this->managerModel = $this->model('Manager');
         $this->buildingModel = $this->model('Building');
     }
@@ -19,8 +17,8 @@ class ManagersControllers extends Controller {
 
     // 2. TRANG PHÂN CÔNG (Assign) TẠI TÒA NHÀ
     public function assign($building_id) {
-        $building = $this->buildingModel->getBuildingById($building_id);
-        if (!$building) die('Tòa nhà không tồn tại');
+        $building = Auth::requireBuilding($building_id);
+        $building_id = (int)$building->id;
 
         // Xử lý GÁN (Assign) hoặc GỠ (Remove) ngay tại danh sách
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -28,7 +26,8 @@ class ManagersControllers extends Controller {
 
             // Logic Gán Manager có sẵn vào tòa nhà
             if (isset($_POST['assign_id'])) {
-                $this->managerModel->assignManagerToBuilding($_POST['assign_id'], $building_id);
+                $target = $this->requireManagerTarget($_POST['assign_id']);
+                $this->managerModel->assignManagerToBuilding($target->id, $building_id);
                 flash('msg_flash', 'Đã thêm quản lý vào tòa nhà thành công!');
             }
             
@@ -50,8 +49,12 @@ class ManagersControllers extends Controller {
                 } elseif($this->managerModel->findUserByPhone($phone)) {
                      // Nếu SĐT đã tồn tại -> Gán luôn user đó
                      $existUser = $this->managerModel->findUserByPhone($phone);
-                     $this->managerModel->assignManagerToBuilding($existUser->id, $building_id);
-                     flash('msg_flash', 'Tài khoản đã tồn tại. Đã tự động gán vào tòa nhà!');
+                     if ($existUser->role === Auth::MANAGER) {
+                         $this->managerModel->assignManagerToBuilding($existUser->id, $building_id);
+                         flash('msg_flash', 'Tài khoản đã tồn tại. Đã tự động gán vào tòa nhà!');
+                     } else {
+                         flash('msg_flash', 'SĐT thuộc tài khoản không phải Manager, không thể gán.', 'error');
+                     }
                 } else {
                     // Tạo mới
                     $newId = $this->managerModel->createManager($fullname, $email, $phone, DEFAULT_MANAGER_PASSWORD);
@@ -79,6 +82,9 @@ class ManagersControllers extends Controller {
 
     // HÀM IMPORT CSV (CẬP NHẬT FIX LỖI MẤT SỐ 0)
     public function import($building_id = null) {
+        if ($building_id !== null) {
+            $building_id = (int)Auth::requireBuilding($building_id)->id;
+        }
         if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_FILES['file_csv'])) {
             Csrf::validate();
 
@@ -123,7 +129,7 @@ class ManagersControllers extends Controller {
                     $existingUser = $this->managerModel->findUserByPhone($phone);
                     
                     if ($existingUser) {
-                        if ($building_id) {
+                        if ($building_id && $existingUser->role === Auth::MANAGER) {
                             $this->managerModel->assignManagerToBuilding($existingUser->id, $building_id);
                         }
                         $count_exist++;
@@ -201,8 +207,8 @@ class ManagersControllers extends Controller {
 
     // 5. TRANG CHI TIẾT & SỬA & PHÂN CÔNG (QUAN TRỌNG)
     public function edit($id) {
-        $manager = $this->managerModel->getManagerById($id);
-        if(!$manager) header('location: ' . URLROOT . '/managers');
+        $manager = $this->requireManagerTarget($id);
+        $id = (int)$manager->id;
 
         // Lấy tất cả tòa nhà
         $allBuildings = $this->managerModel->getAllBuildings();
@@ -220,6 +226,7 @@ class ManagersControllers extends Controller {
 
     // 6. XỬ LÝ CẬP NHẬT (Update Info + Phân công)
     public function update($id) {
+        $id = (int)$this->requireManagerTarget($id)->id;
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
             
@@ -256,11 +263,20 @@ class ManagersControllers extends Controller {
     
     // 7. XÓA MANAGER (Global)
     public function delete($id) {
+        $id = (int)$this->requireManagerTarget($id)->id;
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $this->managerModel->deleteManager($id);
             flash('msg_flash', 'Đã xóa Manager khỏi hệ thống!', 'success');
             header('location: ' . URLROOT . '/managers');
         }
+    }
+
+    // Managing staff only applies to accounts with role = manager (never admin or resident).
+    private function requireManagerTarget($id) {
+        $id = Auth::id($id);
+        $manager = $id === null ? null : $this->managerModel->getManagerById($id);
+        if (!$manager) Auth::deny(404);
+        return $manager;
     }
 }
 ?>

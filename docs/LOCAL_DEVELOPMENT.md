@@ -124,7 +124,13 @@ Chỉ cần khi `E:\dev\mariadb-test` chưa tồn tại:
 .\scripts\smoke-test.ps1
 ```
 
-Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Các FAIL là lỗi của ứng dụng, chưa sửa.
+Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 37 PASS, 3 FAIL (T15, T42: lỗi ứng dụng chưa sửa; T43: kỳ vọng cũ chờ 302, nay trả 403).
+
+```powershell
+.\scripts\test-authorization.ps1
+```
+
+Test phân quyền, xem [AUTHORIZATION.md](AUTHORIZATION.md). Script **nạp lại seed** trước và sau khi chạy.
 
 ```powershell
 .\scripts\verify-sanitization.ps1
@@ -143,19 +149,11 @@ Kiểm tra không còn thông tin ngân hàng hay mật khẩu trên giao diện
 
 ## 10. Lỗi đã biết của ứng dụng (chưa sửa)
 
-### Đã tái hiện bằng smoke test
+Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION.md](AUTHORIZATION.md).
 
-- Người chưa đăng nhập xem được danh sách tòa nhà và nhân sự: `/buildings`, `/managers` gửi header redirect nhưng không `exit`.
-- Manager xem được dữ liệu tòa nhà khác qua `/apartments/edit/{id}`, `/residents?building_id=`, `/services?building_id=`.
 - `/apartments/dashboard/{id}` lỗi fatal: `ResidentModels::getResidentsByRoom()` không tồn tại.
 - Dashboard cư dân hiển thị dữ liệu ghi cứng, không đọc database.
-
-### Phát hiện khi đọc mã, chưa chạy thử
-
-- `ServicesControllers` không kiểm tra đăng nhập; thêm, sửa, xóa dịch vụ qua POST không có CSRF.
-- `POST /buildings/delete/{id}` không chặn được người không phải admin và không có CSRF.
-- `POST /managers/assign/{id}` không chặn được người chưa đăng nhập; CSRF token lấy được từ trang đăng nhập. Có thể tạo tài khoản manager mà không cần đăng nhập.
-- `ResidentsControllers` chỉ kiểm tra đã đăng nhập, không kiểm tra vai trò hay tòa nhà.
+- CSRF chưa đầy đủ.
 - **GET làm thay đổi dữ liệu:** `/apartments/basement` (tạo hầm), `/residents/delete_vehicle/{id}` (xóa xe).
 - Đăng nhập không kiểm tra CSRF, không đổi session ID, phân biệt "email không tồn tại" với "sai mật khẩu", và điền lại mật khẩu vào form.
 - `users.password` là `varchar(32)`, không chứa được bcrypt. Đổi mật khẩu vì vậy sẽ hỏng. Tài khoản demo dùng MD5 + salt **chỉ cho baseline**; cần xử lý ở P0 Authentication. Mọi tài khoản mới vẫn dùng chung một mật khẩu ban đầu và chưa bị buộc đổi.
@@ -167,5 +165,5 @@ Kiểm tra không còn thông tin ngân hàng hay mật khẩu trên giao diện
 - PHP dùng `php.ini` của XAMPP, với log, session, thư mục tạm chuyển vào `.runtime\` và `allow_url_fopen=Off`.
 - Apache test chỉ nạp các module cần cho ứng dụng, có thể ít hơn Apache XAMPP.
 - Chưa test trên trình duyệt, nên chưa kiểm chứng giao diện và JavaScript.
-- Chưa test upload file, đổi mật khẩu, thêm/sửa/xóa dữ liệu.
+- Chưa test upload file. Thêm/sửa/xóa mới được test ở mức phân quyền, chưa test đầy đủ nghiệp vụ.
 - Server không tự chạy lại sau khi khởi động lại máy.

@@ -129,6 +129,12 @@ class ApartmentModels {
         $this->db->bind(':bid', $building_id);
         return $this->db->resultSet();
     }
+    // Các tòa nhà có phòng đang đứng tên cư dân này (dùng cho kiểm tra quyền)
+    public function getApartmentBuildingIdsOfResident($resident_id) {
+        $this->db->query("SELECT DISTINCT building_id FROM apartments WHERE resident_id = :rid");
+        $this->db->bind(':rid', $resident_id);
+        return array_map(function ($row) { return (int)$row->building_id; }, $this->db->resultSet());
+    }
     // Cập nhật đơn giá quản lý cho phòng
     public function updateManagementPrice($id, $price) {
         $this->db->query("UPDATE apartments SET management_price = :price WHERE id = :id");

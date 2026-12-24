@@ -1,45 +1,57 @@
 <?php
 class App {
-    protected $currentController = 'HomeControllers'; // Mặc định
-    protected $currentMethod = 'index';
-    protected $params = [];
+    /**
+     * Allowlist of HTTP actions. A public method that is not listed here cannot be called from a URL.
+     * See docs/AUTHORIZATION.md before adding an entry.
+     */
+    private const ROUTES = [
+        'home'       => ['index'],
+        'users'      => ['login', 'logout', 'profile', 'change_password'],
+        'dashboard'  => ['index'],
+        'admin'      => ['dashboard'],
+        'apartments' => ['index', 'add_bulk', 'edit', 'basement', 'dashboard'],
+        'buildings'  => ['index', 'add', 'edit', 'delete'],
+        'managers'   => ['index', 'assign', 'import', 'add', 'edit', 'update', 'delete'],
+        'residents'  => ['index', 'assign', 'assign_direct', 'add', 'import_view', 'download_sample', 'import',
+                         'detail', 'confirm_payment', 'save_utility', 'save_services', 'save_management',
+                         'edit', 'delete', 'unassign', 'add_vehicle', 'delete_vehicle', 'get_vehicles_json'],
+        'services'   => ['index', 'add', 'update', 'delete'],
+    ];
+
+    /** URLs that existing redirects already use. */
+    private const ALIASES = [
+        'residents' => ['assign_manager' => 'assign', 'detail_manager' => 'detail'],
+    ];
 
     public function __construct() {
         $url = $this->getUrl();
 
-        // 1. Check Controller
-        if(isset($url[0])) {
-            $controllerName = ucwords($url[0]) . 'Controllers'; // VD: Users -> UsersControllers
-            if(file_exists(APPROOT . '/controllers/' . $controllerName . '.php')) {
-                $this->currentController = $controllerName;
-                unset($url[0]);
-            }
+        $controller = strtolower($url[0] ?? '') ?: 'home';
+        $method = strtolower($url[1] ?? '') ?: 'index';
+        $method = self::ALIASES[$controller][$method] ?? $method;
+
+        if (!isset(self::ROUTES[$controller]) || !in_array($method, self::ROUTES[$controller], true)) {
+            Auth::deny(404);
         }
+        Auth::$expectsJson = ($controller === 'residents' && $method === 'get_vehicles_json');
 
-        require_once APPROOT . '/controllers/' . $this->currentController . '.php';
-        $this->currentController = new $this->currentController;
+        $class = ucfirst($controller) . 'Controllers';
+        require_once APPROOT . '/controllers/' . $class . '.php';
+        $instance = new $class; // the constructor enforces the role
 
-        // 2. Check Method
-        if(isset($url[1])) {
-            if(method_exists($this->currentController, $url[1])) {
-                $this->currentMethod = $url[1];
-                unset($url[1]);
-            }
+        $params = array_slice($url, 2);
+        if (count($params) < (new ReflectionMethod($instance, $method))->getNumberOfRequiredParameters()) {
+            Auth::deny(404);
         }
-
-        // 3. Params
-        $this->params = $url ? array_values($url) : [];
-
-        call_user_func_array([$this->currentController, $this->currentMethod], $this->params);
+        call_user_func_array([$instance, $method], $params);
     }
 
     public function getUrl() {
-        if(isset($_GET['url'])) {
+        if (isset($_GET['url']) && is_string($_GET['url'])) {
             $url = rtrim($_GET['url'], '/');
             $url = filter_var($url, FILTER_SANITIZE_URL);
-            $url = explode('/', $url);
-            return $url;
+            return explode('/', $url);
         }
+        return [];
     }
 }
-?>
