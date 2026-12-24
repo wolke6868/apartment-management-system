@@ -135,9 +135,21 @@ function Get-DataTables {
 # exits non-zero (with its 'source' command it would carry on and report success).
 function Invoke-TestSqlFile([string]$Path, [string]$Database = '') {
     $a = (Get-RootArgs | ForEach-Object { "`"$_`"" }) -join ' '
-    $out = cmd /s /c "`"`"$MysqlBin\mysql.exe`" $a --default-character-set=utf8mb4 -N -B $Database < `"$Path`"`""
-    if ($LASTEXITCODE -ne 0) { throw "SQL file failed (exit $LASTEXITCODE): $(Split-Path -Leaf $Path)" }
-    return $out
+    # The command line is handed to cmd exactly as written here. PowerShell 5.1 re-quotes the arguments of
+    # native programs, which breaks when a path contains spaces.
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = $env:ComSpec
+    $psi.Arguments = "/d /s /c `"`"$MysqlBin\mysql.exe`" $a --default-character-set=utf8mb4 -N -B $Database < `"$Path`"`""
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($psi)
+    $stderr = $process.StandardError.ReadToEndAsync()
+    $out = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    if ($stderr.Result.Trim()) { Write-Error $stderr.Result.Trim() -ErrorAction Continue }
+    if ($process.ExitCode -ne 0) { throw "SQL file failed (exit $($process.ExitCode)): $(Split-Path -Leaf $Path)" }
+    return @($out -split "`r?`n" | Where-Object { $_ -ne '' })
 }
 
 # Throws unless the server answering on the configured port is the instance of this clone.

@@ -96,7 +96,7 @@ function Test-ImageShown([string]$Part) {
 # Starts the browser, connects, and stops unless external hosts are proven unreachable.
 function Start-TestBrowser {
 
-    $arguments = @('--headless=new', "--remote-debugging-port=$DebugPort", "--user-data-dir=$Work\profile", '--no-first-run', '--no-default-browser-check',
+    $arguments = @('--headless=new', "--remote-debugging-port=$DebugPort", "`"--user-data-dir=$Work\profile`"",'--no-first-run', '--no-default-browser-check',
         '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--no-proxy-server',
         '"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"', 'about:blank')
     $script:process = Start-Process -FilePath $Edge -ArgumentList $arguments -PassThru -WindowStyle Hidden
