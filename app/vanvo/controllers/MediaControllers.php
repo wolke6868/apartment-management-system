@@ -42,7 +42,12 @@ class MediaControllers extends Controller {
     }
 
     private function send($kind, $name) {
-        $path = MediaStorage::path($kind, $name);
+        try {
+            $path = MediaStorage::path($kind, $name);
+        } catch (RuntimeException $e) {
+            error_log('Media storage unavailable: ' . $e->getMessage());
+            $path = null;
+        }
         if ($path === null) Auth::deny(404); // no file, or a name from the old upload code
 
         $type = MediaStorage::TYPES[pathinfo($path, PATHINFO_EXTENSION)];

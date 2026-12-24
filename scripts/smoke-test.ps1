@@ -82,7 +82,7 @@ Add-Result 'T13' 'admin' 'apartment page offers both towers' "both links=$ok" $r
 $all = @(); foreach ($bid in 1, 2) { $r = Send-Http $jar "/apartments?building_id=$bid"; $all += Get-Rooms $r.Body }
 Add-Result 'T14' 'admin' 'per-tower lists show 6 rooms in total' "rooms=$($all.Count)" $r.Status ($r.Status -eq 200 -and $all.Count -eq 6) $r.Body
 $r = Send-Http $jar '/apartments/dashboard/1'
-$crash = $r.Body -match 'Fatal error'
+$crash = $r.Body -match 'Fatal error' -or $r.Status -eq 500
 Add-Result 'T15' 'admin' 'room dashboard page renders' $(if ($crash) { 'PHP fatal: getResidentsByRoom() undefined' } else { 'rendered' }) $r.Status (-not $crash -and $r.Status -eq 200) $r.Body
 Test-Logout 'T19' 'admin' $jar
 

@@ -3,14 +3,14 @@
  * Command line only, run by test-upload-security.ps1: storage containment and CSV rules that cannot be
  * reached through HTTP. Uses a throwaway directory given as argument; prints one line per check.
  *   php scripts/test-media-storage.php <work directory> <case>
- * Cases: storage, webroot, relative, junction (needs <work>/root/avatars to be a junction).
+ * Cases: storage, webroot, relative, junction (needs <work>/root/avatars to be a junction), failures.
  */
 if (PHP_SAPI !== 'cli') exit(1);
 [, $work, $case] = $argv + [1 => '', 2 => ''];
 $app = realpath(__DIR__ . '/../app/vanvo');
 define('APPROOT', $app);
 define('URLROOT', 'http://127.0.0.1:8088/Apartment');
-$roots = ['storage' => "$work/root", 'junction' => "$work/root", 'webroot' => dirname($app) . '/public', 'relative' => 'media'];
+$roots = ['storage' => "$work/root", 'failures' => "$work/missing/deeper", 'junction' => "$work/root", 'webroot' => dirname($app) . '/public', 'relative' => 'media'];
 define('MEDIA_ROOT', $roots[$case]);
 require "$app/helpers/MediaStorage.php";
 require "$app/helpers/UploadHelper.php";
@@ -29,8 +29,74 @@ if ($case === 'webroot' || $case === 'relative') {
     exit;
 }
 if ($case === 'junction') {
+    $name = str_repeat('a', 32) . '.jpg'; // placed in the junction target by the caller
     check('a junction instead of the avatars directory is refused',
         throws(function () { MediaStorage::directory('avatars'); }) !== null);
+    check('junction: nothing is read through it', throws(function () use ($name) { MediaStorage::path('avatars', $name); }) !== null);
+    check('junction: nothing is written through it', throws(function () { MediaStorage::save('avatars', 'x', 'jpg'); }) !== null);
+    check('junction: nothing is deleted through it', throws(function () use ($name) { MediaStorage::delete('avatars', $name); }) !== null
+        && file_get_contents("$work/elsewhere/$name") === 'outside' && count(scandir("$work/elsewhere")) === 3);
+    exit;
+}
+
+/** A disk that accepts only part of the data: a safe stand-in for a full disk. */
+class ShortWrite {
+    public static $removed = false;
+    public $context;
+    public function stream_open() { return true; }
+    private $calls = 0;
+    public function stream_write($data) { return $this->calls++ ? 0 : 1; } // then the "disk is full"
+    public function stream_close() {}
+    public function stream_flush() { return true; }
+    public function unlink() { return self::$removed = true; }
+}
+
+if ($case === 'failures') {
+    check('a missing storage path: reading creates nothing',
+        MediaStorage::path('avatars', str_repeat('b', 32) . '.jpg') === null && MediaStorage::directory('avatars', false) === null
+        && !is_dir("$work/missing"));
+    $name = MediaStorage::save('avatars', 'content', 'jpg');
+    check('a missing storage path is created on the first write', MediaStorage::path('avatars', $name) !== null);
+
+    $file = MediaStorage::path('avatars', $name);
+    check('a name collision is refused and the existing file is kept',
+        throws(function () use ($file) { MediaStorage::writeNew($file, 'other'); }) !== null && file_get_contents($file) === 'content');
+    check('a directory in the way of a file is refused',
+        throws(function () use ($work) { MediaStorage::writeNew($work, 'x'); }) !== null);
+
+    stream_wrapper_register('shortwrite', 'ShortWrite');
+    check('a partial write fails and the partial file is removed',
+        throws(function () { MediaStorage::writeNew('shortwrite://x', str_repeat('x', 100)); }) !== null && ShortWrite::$removed);
+
+    $enough = new ReflectionMethod('UploadHelper', 'enoughMemory');
+    $enough->setAccessible(true);
+    $before = ini_get('memory_limit');
+    ini_set('memory_limit', (string)(memory_get_usage() + 32 * 1048576));
+    $small = $enough->invoke(null, 100000);
+    $large = $enough->invoke(null, UploadHelper::MAX_PIXELS);
+    ini_set('memory_limit', $before);
+    check('a picture that does not fit the memory limit is refused before decoding', $small === true && $large === false);
+
+    $refused = 0;
+    foreach (["a\x01.jpg", "a\t.jpg", "a\n.jpg", "a\x7f.jpg", "a\0.jpg"] as $bad) {
+        if (throws(function () use ($bad) { UploadHelper::extension($bad); }) !== null) $refused++;
+    }
+    check('control characters in a file name are refused', $refused === 5);
+
+    // symbolic link: needs a privilege that Windows may not grant; policy is not changed for the test
+    file_put_contents("$work/target.txt", 'outside');
+    $link = dirname($file) . DIRECTORY_SEPARATOR . str_repeat('c', 32) . '.jpg';
+    if (@symlink("$work/target.txt", $link)) {
+        check('a symbolic link is neither read nor deleted',
+            MediaStorage::path('avatars', basename($link)) === null && !MediaStorage::delete('avatars', basename($link))
+            && file_get_contents("$work/target.txt") === 'outside');
+        unlink($link);
+    } else {
+        echo "BLOCKED|symbolic link test: Windows does not allow this account to create symbolic links\n";
+    }
+
+    mkdir(dirname($file) . DIRECTORY_SEPARATOR . str_repeat('d', 32) . '.jpg');
+    check('a folder with a managed name is not served', MediaStorage::path('avatars', str_repeat('d', 32) . '.jpg') === null);
     exit;
 }
 

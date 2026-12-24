@@ -19,8 +19,8 @@
                 <label for="uploadImage" class="btn1" style="cursor: pointer; background: #5C4033;">
                     <i class="fas fa-camera"></i> Chọn ảnh mới
                 </label>
-                <input type="file" name="image" id="uploadImage" style="display: none;" accept=".jpg,.jpeg,.png,.webp" onchange="previewFile()">
-                <p style="font-size: 0.9em; color: #777; margin-top: 5px;">Hỗ trợ: JPG, PNG, WebP (tối đa 5 MB)</p>
+                <input type="file" name="image" id="uploadImage" style="display: none;" accept=".jpg,.jpeg,.png" onchange="previewFile()">
+                <p style="font-size: 0.9em; color: #777; margin-top: 5px;">Hỗ trợ: JPG, PNG (tối đa 5 MB)</p>
             </div>
 
             <div style="display: flex; gap: 20px;">

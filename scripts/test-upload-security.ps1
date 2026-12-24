@@ -43,7 +43,7 @@ function Send-Http($Who, [string]$Path, $Form, $File, [string]$Method, [switch]$
             Add-Text "`r`n--$mark--`r`n"
             $req.ContentType = "multipart/form-data; boundary=$mark"
         } else {
-            Add-Text (($fields.GetEnumerator() | ForEach-Object { $_.Key + '=' + [Uri]::EscapeDataString($_.Value) }) -join '&')
+            Add-Text (($fields.GetEnumerator() | ForEach-Object { $_.Key + '=' + [Net.WebUtility]::UrlEncode($_.Value) }) -join '&')
             $req.ContentType = 'application/x-www-form-urlencoded'
         }
         $data = $body.ToArray()
@@ -123,9 +123,9 @@ try {
     Add-Result $g 're-encoded: EXIF text and appended content removed' (-not (Contains-Text $file 'ZZ-PERSONAL-METADATA') -and -not (Contains-Text $file 'ZZ-APPENDED-MARKER') -and -not (Contains-Text $file 'Exif'))
     Add-Result $g 'EXIF orientation applied before it was removed' ((Image-Size $file) -eq '40x60 image/jpeg') (Image-Size $file)
 
-    $r = Send-Http $admin '/buildings/edit/2' (Building-Form 2) (Fixture 'ok.webp' 'image')
+    $r = Send-Http $admin '/buildings/edit/2' (Building-Form 2) (Fixture 'ok.jpg' 'image')
     $other = Building-Image 2
-    Add-Result $g 'WebP accepted' ($other -match '\.webp$' -and (Image-Size "$Media\buildings\$other") -eq '48x32 image/webp') $other
+    Add-Result $g 'second building gets its own image' ($other -match $Managed -and $other -ne $first) $other
 
     $r = Send-Http $admin '/buildings/edit/1' (Building-Form 1) (Fixture 'ok.png' 'image')
     $second = Building-Image 1
@@ -144,6 +144,9 @@ try {
     $av4b = Avatar 4
     Add-Result $g 'image at the pixel limit (8,000,000) accepted, previous avatar removed' ($av4b -match '\.png$' -and -not (Test-Path "$Media\avatars\$av4")) $av4b
     $av4 = $av4b
+    $r = Send-Http $res2 '/users/profile' (Profile-Form 5) (Fixture 'exact5mb.jpg' 'avatar')
+    Add-Result $g 'an image of exactly 5 MiB passes the PHP and application limits' ((Avatar 5) -match $Managed) "status $($r.Status)"
+    Invoke-TestSql "UPDATE users SET avatar='default_user.png' WHERE id=5" 'apartment_test'
     $r = Send-Http $admin '/managers/update/2' (Manager-Form) (Fixture 'ok.png' 'avatar')
     $av2 = Avatar 2
     Add-Result $g 'admin changes a manager avatar' ($r.Status -eq 302 -and $av2 -match $Managed -and (Test-Path "$Media\avatars\$av2")) "status $($r.Status)"
@@ -165,12 +168,14 @@ try {
         @('vector.svg', $null, 'SVG'), @('vector.svg', 'vector.png', 'SVG named .png'), @('page.html', $null, 'HTML'), @('page.html', 'page.jpg', 'HTML named .jpg'),
         @('archive.zip', $null, 'archive'), @('archive.zip', 'archive.jpg', 'archive named .jpg'), @('image.gif', $null, 'GIF'), @('image.gif', 'image.jpg', 'GIF named .jpg'),
         @('wrongext.png', $null, 'JPEG named .png'), @('truncated.jpg', $null, 'truncated JPEG'), @('truncated.png', $null, 'truncated PNG'),
-        @('truncated.webp', $null, 'truncated WebP'), @('corrupt.webp', $null, 'damaged WebP data'), @('header-only.jpg', $null, 'JPEG header only'), @('toolarge.jpg', $null, 'over 5 MiB'),
+        @('ok.webp', $null, 'valid WebP (not supported any more)'), @('ok.webp', 'photo.jpg', 'valid WebP named .jpg'), @('ok.webp', 'photo.png', 'valid WebP named .png'),
+        @('truncated.webp', $null, 'truncated WebP'), @('truncated.webp', 'cut.jpg', 'truncated WebP named .jpg'),
+        @('corrupt.webp', $null, 'damaged WebP data'), @('corrupt.webp', 'damaged.jpg', 'damaged WebP data named .jpg'), @('header-only.jpg', $null, 'JPEG header only'), @('toolarge.jpg', $null, 'over 5 MiB'),
         @('toowide.png', $null, 'wider than 4096'), @('toomanypixels.png', $null, 'over 8,000,000 pixels'))
     foreach ($c in $cases) {
         $r = Send-Http $res1 '/users/profile' (Profile-Form 4) (Fixture $c[0] 'avatar' $c[1])
         $page = if ($r.Status -eq 302) { Flash-Of $res1 $r } else { $r.Body }
-        Add-Result $g "rejected: $($c[2])" ((($r.Status -eq 302 -and $page -match $FlashShown) -or ($r.Status -eq 422 -and $c[0] -eq 'corrupt.webp')) -and (Avatar 4) -eq $av4 -and ((Get-Stored) -join ';') -eq $stored -and $page -notmatch $PhpErr) "status $($r.Status)"
+        Add-Result $g "rejected: $($c[2])" ($r.Status -eq 302 -and $page -match $FlashShown -and (Avatar 4) -eq $av4 -and ((Get-Stored) -join ';') -eq $stored -and $page -notmatch $PhpErr) "status $($r.Status)"
     }
     $r = Send-Http $res1 '/users/profile' @{ fullname = 'Changed Name'; phone = '0000000004' } (Fixture 'text.jpg' 'avatar')
     Add-Result $g 'a rejected file changes no other profile field' ((Val 'SELECT fullname FROM users WHERE id=4') -eq 'Demo Resident One')
@@ -351,6 +356,12 @@ try {
     $sample = Send-Http $admin '/residents/download_sample'
     $r = Send-Http $admin '/residents/import' @{ return_building = '1' } @{ Field = 'file_excel'; Name = 'sample.csv'; Bytes = $sample.Bytes }
     Add-Result $g 'the downloadable sample file imports' ((Val "SELECT COUNT(*) FROM residents WHERE phone='0000000099'") -eq '1')
+    $strict = New-Object Text.UTF8Encoding $false, $true
+    Add-Result $g 'the sample file is UTF-8 with BOM' ($sample.Bytes[0] -eq 0xEF -and $sample.Bytes[1] -eq 0xBB -and $sample.Bytes[2] -eq 0xBF -and $strict.GetString($sample.Bytes).Length -gt 0)
+    # the column names the manager import page tells the user to use
+    $short = 'T' + [char]0x00EA + 'n,S' + [char]0x0110 + 'T,Email'
+    $r = Send-Http $admin '/managers/import/1' @{} (Csv 'file_csv' "$short`r`nZZ Mgr Short,0912000922,zz.m2@example.test`r`n")
+    Add-Result $g 'manager import with the header shown on the page' ((Val "SELECT COUNT(*) FROM users WHERE phone='0912000922'") -eq '1') "status $($r.Status)"
 
     $count = Val "SELECT CONCAT((SELECT COUNT(*) FROM users),'|',(SELECT COUNT(*) FROM residents))"
     $good = "ZZ Bad,0000000913,000000000913,,1990-01-01,Nam"
@@ -402,6 +413,144 @@ try {
     }
     Add-Result $g 'no CSV file is kept in the web root or the media storage' (@(Get-ChildItem "$Repo\app", $Media -Recurse -File -Filter *.csv).Count -eq 0)
 
+    # ------------------------------------------------------------------ PHP settings and request limits
+    $g = 'limits'
+    $probe = "$Repo\app\public\zz_probe_$([Guid]::NewGuid().ToString('N')).php"
+    try {
+        Set-Content $probe '<?php foreach (["display_errors","display_startup_errors","log_errors","upload_max_filesize","post_max_size","zend.exception_ignore_args"] as $k) echo "$k=", ini_get($k), ";";' -Encoding Ascii
+        $ini = (Send-Http (New-Guest) "/public/$(Split-Path -Leaf $probe)").Body
+    } finally { Remove-Item $probe -Force }
+    Add-Result $g 'effective settings under Apache' ($ini -eq 'display_errors=0;display_startup_errors=0;log_errors=1;upload_max_filesize=5M;post_max_size=8M;zend.exception_ignore_args=1;') $ini
+
+    $stored = (Get-Stored) -join ';'
+    $av4 = Avatar 4
+    foreach ($size in 9, 17) {
+        $big = @{ Field = 'avatar'; Name = 'big.jpg'; Bytes = (New-Object byte[] ($size * 1MB)) }
+        $status = 0; $body = ''
+        try { $r = Send-Http $res1 '/users/profile' (Profile-Form 4) $big; $status = $r.Status; $body = $r.Body }
+        catch { $body = $_.Exception.Message }
+        Add-Result $g "$size MiB request gives 413, not a CSRF or application error" ($status -eq 413 -and $body -notmatch 'CSRF' -and $body -notmatch $PhpErr -and (Avatar 4) -eq $av4 -and ((Get-Stored) -join ';') -eq $stored) "status $status"
+    }
+    $r = Send-Http $guest '/users/login' @{ email = ('x' * (9MB)); password = 'x' }
+    Add-Result $g 'oversized form without a file also gives 413' ($r.Status -eq 413) "status $($r.Status)"
+    $req = [Net.HttpWebRequest]::Create("$Base/users/profile"); $req.Proxy = $null; $req.AllowAutoRedirect = $false; $req.CookieContainer = $res1.Jar
+    $req.Method = 'POST'; $req.SendChunked = $true; $req.ContentType = 'application/x-www-form-urlencoded'
+    $s = $req.GetRequestStream(); $b = $Utf8.GetBytes('a=1'); $s.Write($b, 0, $b.Length); $s.Close()
+    try { $res = $req.GetResponse() } catch [Net.WebException] { $res = $_.Exception.Response }
+    Add-Result $g 'a chunked POST without a length gives 411' ([int]$res.StatusCode -eq 411) "status $([int]$res.StatusCode)"
+    $res.Close()
+
+    # ------------------------------------------------------------------ file names
+    $g = 'names'
+    foreach ($c in @(@("a$([char]1).jpg", $false, 'control character'), @("a$([char]9)b.jpg", $false, 'tab'), @("a$([char]127).jpg", $false, 'DEL character'),
+                     @('photo.jpg.', $false, 'trailing dot'), @('CON.jpg', $true, 'reserved device name'), @('a<b>|c?.jpg', $true, 'characters Windows forbids'),
+                     @('a.jpg::$DATA', $false, 'NTFS stream suffix'), @('..\..\..\zz_escape.jpg', $true, 'backslash path'), @('../../zz_escape.jpg', $true, 'slash path'),
+                     @((('n' * 300) + '.jpg'), $true, 'very long name'))) {
+        $before = Avatar 4
+        $r = Send-Http $res1 '/users/profile' (Profile-Form 4) @{ Field = 'avatar'; Name = $c[0]; Path = "$Fix\ok.jpg" }
+        $after = Avatar 4
+        if ($c[1]) { $ok = $after -match $Managed -and $after -ne $before -and (Test-Path "$Media\avatars\$after") }
+        else { $ok = $after -eq $before }
+        Add-Result $g "$(if ($c[1]) { 'stored under a random name' } else { 'rejected' }): $($c[2])" ($ok -and $r.Status -eq 302) "status $($r.Status)"
+    }
+    Add-Result $g 'no file name from the client reached the disk' (@(Get-ChildItem "$Repo\app", "$Repo\.local" -Recurse -File -Force | Where-Object Name -match 'zz_escape|^CON\.|nnnnnnnn').Count -eq 0)
+    $av4 = Avatar 4
+
+    # ------------------------------------------------------------------ pages with forms stay reachable
+    $g = 'forms'
+    foreach ($p in @(@($res1, '/users/profile'), @($admin, '/buildings/add'), @($admin, '/buildings/edit/1'), @($admin, '/managers'), @($admin, '/managers/add'),
+                     @($admin, '/managers/edit/2'), @($admin, '/managers/assign/1'), @($admin, '/residents/import_view?building_id=1'),
+                     @($mgrA, '/residents/import_view?building_id=1'), @($mgrA, '/residents/assign_manager/1'), @($mgrA, '/residents/add?building_id=1'))) {
+        $r = Send-Http $p[0] $p[1]
+        Add-Result $g "GET $($p[1]) still shows the page" ($r.Status -eq 200 -and $r.Body -notmatch $PhpErr) "status $($r.Status)"
+    }
+    $inputs = @((Send-Http $res1 '/users/profile').Body, (Send-Http $admin '/buildings/edit/1').Body, (Send-Http $admin '/managers/edit/2').Body) -join ''
+    Add-Result $g 'image inputs offer JPEG and PNG only' (([regex]::Matches($inputs, 'accept="\.jpg,\.jpeg,\.png"')).Count -eq 3 -and $inputs -notmatch 'webp|WebP')
+
+    # ------------------------------------------------------------------ storage failures through HTTP
+    $g = 'failures'
+    $ini = "$Repo\.local\media.ini"
+    $alt = "$Repo\.runtime\media-alt"
+    if (Test-Path $alt) { Remove-Item $alt -Recurse -Force }
+    New-Item -ItemType Directory -Force "$alt\denied" | Out-Null
+    Set-Content "$alt\a-file" 'not a directory' -Encoding Ascii
+    function Use-Root($Path) { [IO.File]::WriteAllText($ini, "root=`"$($Path.Replace('\', '/'))`"`r`n") }
+    try {
+        $db = Val 'SELECT CONCAT(avatar,''|'',fullname) FROM users WHERE id=4'
+        Use-Root "$alt\a-file"
+        $r = Send-Http $res1 '/users/profile' @{ fullname = 'Changed'; phone = '0000000004' } (Fixture 'ok.jpg' 'avatar')
+        Add-Result $g 'storage path unusable: message, database unchanged' ($r.Status -eq 302 -and (Val 'SELECT CONCAT(avatar,''|'',fullname) FROM users WHERE id=4') -eq $db -and (Flash-Of $res1 $r) -notmatch $PhpErr) "status $($r.Status)"
+        $r = Send-Http $res1 '/media/avatar/4'
+        Add-Result $g 'storage path unusable: the endpoint answers 404 without details' ($r.Status -eq 404 -and $r.Body -notmatch $PhpErr) "status $($r.Status)"
+
+        # deny writing on a throwaway directory of this test only
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        New-Item -ItemType Directory -Force "$alt\denied\avatars" | Out-Null
+        icacls "$alt\denied\avatars" /deny "${me}:(WD,AD)" | Out-Null
+        try {
+            Use-Root "$alt\denied"
+            $r = Send-Http $res1 '/users/profile' @{ fullname = 'Changed'; phone = '0000000004' } (Fixture 'ok.jpg' 'avatar')
+            Add-Result $g 'storage not writable: message, database unchanged, no file' ($r.Status -eq 302 -and (Val 'SELECT CONCAT(avatar,''|'',fullname) FROM users WHERE id=4') -eq $db -and @(Get-ChildItem "$alt\denied\avatars" -File).Count -eq 0 -and (Flash-Of $res1 $r) -notmatch $PhpErr) "status $($r.Status)"
+        } finally { icacls "$alt\denied\avatars" /remove:d $me | Out-Null }
+
+        Use-Root "$alt\new\media"
+        Invoke-TestSql "UPDATE users SET avatar='$('0' * 32).jpg' WHERE id=4" 'apartment_test'
+        $r = Send-Http $res1 '/users/profile' (Profile-Form 4) (Fixture 'ok.jpg' 'avatar')
+        $new = Avatar 4
+        Add-Result $g 'missing storage path is created; replacing a missing file works' ($r.Status -eq 302 -and $new -match $Managed -and (Test-Path "$alt\new\media\avatars\$new")) "status $($r.Status)"
+
+        # -------------------------------------------------------------- consistency check script
+        $g = 'orphan check'
+        $root = "$alt\check"
+        Use-Root $root
+        & "$PSScriptRoot\seed-db.ps1" | Out-Null
+        Invoke-TestSql 'DELETE FROM login_throttle' 'apartment_test'
+        $admin = New-User 'admin@example.test'; $res1 = New-User 'resident1@example.test'
+        $null = Send-Http $res1 '/users/profile' (Profile-Form 4) (Fixture 'ok.png' 'avatar')
+        $null = Send-Http $admin '/buildings/edit/1' (Building-Form 1) (Fixture 'ok.jpg' 'image')
+        $av = Avatar 4; $img = Building-Image 1
+        function Run-Check { $out = & $Php "$PSScriptRoot\check-media-storage.php"; [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($out -join "`n") } }
+        function Get-State { ((Get-ChildItem $root -Recurse -File | Sort-Object FullName | ForEach-Object { $_.FullName + (Get-FileHash $_.FullName).Hash }) -join ';') + (Invoke-TestSql 'CHECKSUM TABLE users, buildings' 'apartment_test') }
+        $c = Run-Check
+        Add-Result $g 'consistent storage: exit 0, no findings' ($c.Code -eq 0 -and $c.Text -match 'findings: 0') $c.Text
+
+        # -------------------------------------------------------------- backup and restore
+        $g = 'backup'
+        $backup = "$alt\backup"; $restored = "$alt\restored"
+        New-Item -ItemType Directory -Force $backup | Out-Null
+        & "$MysqlBin\mysqldump.exe" "--defaults-file=$RootCnf" --default-character-set=utf8mb4 --single-transaction "--result-file=$backup\db.sql" apartment_test
+        $dumped = $LASTEXITCODE
+        Copy-Item $root "$backup\media" -Recurse
+        $served = (Send-Http $res1 '/media/avatar/4').Bytes
+        Add-Result $g 'database dump and media copy taken together' ($dumped -eq 0 -and (Test-Path "$backup\media\avatars\$av") -and (Test-Path "$backup\media\buildings\$img"))
+        & "$PSScriptRoot\seed-db.ps1" | Out-Null
+        Invoke-TestSqlFile "$backup\db.sql" 'apartment_test' | Out-Null
+        Copy-Item "$backup\media" $restored -Recurse # into a new directory, nothing is overwritten
+        Use-Root $restored
+        $admin = New-User 'admin@example.test'; $res1 = New-User 'resident1@example.test'
+        $r = Send-Http $res1 '/media/avatar/4'
+        $c = Run-Check
+        Add-Result $g 'restored database and media: references intact, identical bytes served' ((Avatar 4) -eq $av -and (Building-Image 1) -eq $img -and $r.Status -eq 200 -and (Same-Bytes $r.Bytes $served) -and $c.Code -eq 0) $c.Text
+
+        # -------------------------------------------------------------- findings are reported, never repaired
+        $g = 'orphan check'
+        Use-Root $root
+        $stray = '1' * 32 + '.jpg'
+        Copy-Item "$Fix\ok.jpg" "$root\avatars\$stray"
+        Set-Content "$root\buildings\notes.txt" 'foreign' -Encoding Ascii
+        Remove-Item "$root\buildings\$img"
+        Invoke-TestSql "UPDATE users SET avatar='avatar_2_1.jpg' WHERE id=2" 'apartment_test'
+        $state = Get-State
+        $c = Run-Check
+        Add-Result $g 'unreferenced file reported' ($c.Code -eq 1 -and $c.Text -match "UNREFERENCED FILE avatars/$stray") $c.Text
+        Add-Result $g 'missing referenced file reported' ($c.Text -match "MISSING FILE\s+buildings id=1 -> buildings/$img")
+        Add-Result $g 'foreign entry counted without its name, old reference listed' ($c.Text -match 'UNEXPECTED\s+1 entries in buildings/' -and $c.Text -notmatch 'notes\.txt' -and $c.Text -match 'OLD REFERENCES\s+1: users id=2')
+        Add-Result $g 'the check changes neither files nor database' ((Get-State) -eq $state)
+    } finally {
+        if (Test-Path $ini) { Remove-Item $ini -Force }
+        if (Test-Path $alt) { Remove-Item $alt -Recurse -Force }
+    }
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
     # ------------------------------------------------------------------ CLI: containment and parser
     $g = 'helpers'
     $work = "$Repo\.runtime\media-test"
@@ -411,12 +560,18 @@ try {
     $lines = @()
     foreach ($case in 'storage', 'webroot', 'relative') { $lines += & $Php "$PSScriptRoot\test-media-storage.php" $work $case }
     Remove-Item "$work\root\avatars" -Recurse -Force
+    Set-Content "$work\elsewhere\$('a' * 32).jpg" 'outside' -NoNewline -Encoding Ascii
     cmd /c mklink /J "$work\root\avatars" "$work\elsewhere" | Out-Null
     $lines += & $Php "$PSScriptRoot\test-media-storage.php" $work 'junction'
     cmd /c rmdir "$work\root\avatars" | Out-Null
+    $lines += & $Php "$PSScriptRoot\test-media-storage.php" $work 'failures'
     Remove-Item $work -Recurse -Force
-    foreach ($l in $lines) { $p = $l -split '\|', 2; Add-Result $g $p[1] ($p[0] -eq 'PASS') $l }
-    Add-Result $g 'CLI harness ran all checks' ($lines.Count -ge 18) "$($lines.Count) lines"
+    foreach ($l in $lines) {
+        $p = $l -split '\|', 2
+        if ($p[0] -eq 'BLOCKED') { $Results.Add([pscustomobject]@{ Group = $g; Test = $p[1]; Result = 'BLOCKED'; Detail = '' }) }
+        else { Add-Result $g $p[1] ($p[0] -eq 'PASS') $l }
+    }
+    Add-Result $g 'CLI harness ran all checks' ($lines.Count -ge 30) "$($lines.Count) lines"
 }
 finally {
     foreach ($t in $triggers) { Invoke-TestSql "DROP TRIGGER IF EXISTS $t" 'apartment_test' }
@@ -430,14 +585,15 @@ $g = 'environment'
 Add-Result $g 'old user images are byte for byte unchanged' ((Get-OldFiles) -eq $oldBefore)
 Add-Result $g 'no upload temporary file left behind' (@(Get-ChildItem "$Repo\.runtime\tmp" -File).Count -le $tmpBefore)
 $new = if (Test-Path $log) { @(Get-Content $log | Select-Object -Skip $logBefore) } else { @() }
-# libgd logs one fatal error for the damaged WebP fixture; the request still answers with a plain 422
-$noise = @($new | Where-Object { $_ -match 'PHP (Fatal|Parse|Warning|Notice|Deprecated)' -and $_ -notmatch 'gd-webp cannot allocate temporary buffer' })
-Add-Result $g 'the only decoder fatal is the one damaged WebP' (@($new | Where-Object { $_ -match 'gd-webp cannot allocate' }).Count -le 1)
+$noise = @($new | Where-Object { $_ -match 'PHP (Fatal|Parse|Warning|Notice|Deprecated)' -and $_ -notmatch 'POST Content-Length of \d+ bytes exceeds' })
+Add-Result $g 'the WebP fixtures never reached a decoder' (@($new | Where-Object { $_ -match 'gd-webp|imagecreatefromwebp' }).Count -eq 0)
 Add-Result $g 'no PHP error or warning logged' ($noise.Count -eq 0) ($noise | Select-Object -First 3)
 
 $Results | Export-Csv "$Repo\.runtime\logs\upload-security-results.csv" -NoTypeInformation -Encoding UTF8
 $failed = @($Results | Where-Object Result -eq 'FAIL')
 if ($failed) { $failed | Format-Table Group, Test, Detail -Wrap | Out-String -Width 220 }
 $Results | Group-Object Group | ForEach-Object { "{0,-14} PASS={1} FAIL={2}" -f $_.Name, @($_.Group | Where-Object Result -eq 'PASS').Count, @($_.Group | Where-Object Result -eq 'FAIL').Count }
-"TOTAL PASS=$($Results.Count - $failed.Count) FAIL=$($failed.Count) of $($Results.Count)"
+$blocked = @($Results | Where-Object Result -eq 'BLOCKED')
+$blocked | ForEach-Object { "BLOCKED: $($_.Test)" }
+"TOTAL PASS=$($Results.Count - $failed.Count - $blocked.Count) FAIL=$($failed.Count) BLOCKED=$($blocked.Count) of $($Results.Count)"
 if ($failed) { exit 1 }

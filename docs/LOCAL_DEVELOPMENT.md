@@ -163,6 +163,15 @@ Kiểm tra không còn thông tin ngân hàng, mật khẩu hay hash trên giao 
 
 Test upload, ảnh riêng tư và CSV, xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Cũng **nạp lại seed**.
 
+```powershell
+.\scripts\test-browser-forms.ps1
+E:\xampp\php\php.exe scripts\check-media-storage.php
+```
+
+Test form trên Edge headless (chỉ `127.0.0.1`) và kiểm tra media chỉ đọc.
+
+**Giới hạn của Apache test:** `display_errors` tắt (xem lỗi trong `.runtime\logs\php-error.log`), `upload_max_filesize` 5M, `post_max_size` 8M, vượt thì HTTP 413. Sau khi đổi `httpd-test.conf` phải khởi động lại Apache test. Chi tiết, sao lưu và khôi phục media: [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md).
+
 Ảnh upload được lưu ở `.local\media\` (đổi bằng `.local\media.ini`, mẫu `config\media.ini.example`). Sao lưu thư mục này cùng với database. PHP cần extension `fileinfo`, `gd`, `exif`.
 
 Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\check-orphan-accounts.php`. Quy trình xử lý và cấp tài khoản cư dân: [AUTHENTICATION.md](AUTHENTICATION.md).

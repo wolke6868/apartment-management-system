@@ -1,6 +1,8 @@
 <?php
 
 require_once 'vanvo/config/config.php';
+require_once 'vanvo/helpers/RequestLimit.php';
+RequestLimit::enforce(); // before the session: an oversized request has no fields left to check
 require_once 'vanvo/config/Database.php';
 require_once 'vanvo/config/Controller.php';
 require_once 'vanvo/config/App.php';

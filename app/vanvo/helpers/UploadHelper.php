@@ -11,7 +11,8 @@ class UploadHelper {
     const MAX_SIDE = 4096;          // pixels
     const MAX_PIXELS = 8000000;
 
-    const EXTENSIONS = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    // WebP is not accepted: libgd ends the request with a fatal error on some damaged files.
+    const EXTENSIONS = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
     private static $decoding = false;
 
@@ -42,7 +43,7 @@ class UploadHelper {
     }
 
     public static function extension($name) {
-        if (preg_match('/[\x00-\x1f]/', $name)) throw new UploadException('Tên file không hợp lệ.');
+        if (preg_match('/[\x00-\x1f\x7f]/', $name)) throw new UploadException('Tên file không hợp lệ.');
         return strtolower(pathinfo($name, PATHINFO_EXTENSION));
     }
 
@@ -55,7 +56,7 @@ class UploadHelper {
         if ($file === null) return null;
 
         $extension = self::extension($file['name']);
-        $allowed = 'Chỉ chấp nhận ảnh JPG, PNG hoặc WebP.';
+        $allowed = 'Chỉ chấp nhận ảnh JPG hoặc PNG.';
         if (!isset(self::EXTENSIONS[$extension])) throw new UploadException($allowed);
 
         $path = $file['tmp_name'];
@@ -72,10 +73,6 @@ class UploadHelper {
         if ($width > self::MAX_SIDE || $height > self::MAX_SIDE || $width * $height > self::MAX_PIXELS) {
             throw new UploadException('Ảnh quá lớn: tối đa ' . self::MAX_SIDE . ' pixel mỗi cạnh và '
                 . (self::MAX_PIXELS / 1000000) . ' triệu pixel.');
-        }
-        // libgd ends the request with a fatal error for some incomplete WebP files: check the container first.
-        if ($mime === 'image/webp' && !self::completeWebp(file_get_contents($path))) {
-            throw new UploadException('File ảnh bị lỗi hoặc không đọc được.');
         }
         if (!self::enoughMemory($width * $height)) throw new UploadException('Máy chủ không đủ bộ nhớ để xử lý ảnh này.');
 
@@ -96,7 +93,7 @@ class UploadHelper {
         $display = self::guardFatal();
         set_error_handler(function () { return true; }); // GD warnings contain the temporary path
         try {
-            $decoders = ['jpg' => 'imagecreatefromjpeg', 'png' => 'imagecreatefrompng', 'webp' => 'imagecreatefromwebp'];
+            $decoders = ['jpg' => 'imagecreatefromjpeg', 'png' => 'imagecreatefrompng'];
             $image = $decoders[$format]($path);
             if (!$image) throw new UploadException('File ảnh bị lỗi hoặc không đọc được.');
             if ($format === 'jpg') {
@@ -107,8 +104,7 @@ class UploadHelper {
                 imagesavealpha($image, true);
             }
             ob_start();
-            $ok = $format === 'jpg' ? imagejpeg($image, null, 85)
-                : ($format === 'png' ? imagepng($image, null, 6) : imagewebp($image, null, 85));
+            $ok = $format === 'jpg' ? imagejpeg($image, null, 85) : imagepng($image, null, 6);
             $bytes = ob_get_clean();
             if (!$ok || $bytes === '') throw new UploadException('Không xử lý được ảnh.');
             return $bytes;
@@ -117,21 +113,6 @@ class UploadHelper {
             ini_set('display_errors', $display);
             restore_error_handler();
         }
-    }
-
-    /** A still WebP whose RIFF container and chunks are all present in the file. */
-    private static function completeWebp($data) {
-        if (strlen($data) < 20 || substr($data, 0, 4) !== 'RIFF' || substr($data, 8, 4) !== 'WEBP') return false;
-        $end = unpack('V', substr($data, 4, 4))[1] + 8;
-        if ($end > strlen($data)) return false;
-        $found = false;
-        for ($at = 12; $at + 8 <= $end; $at += 8 + $size + ($size & 1)) {
-            $type = substr($data, $at, 4);
-            $size = unpack('V', substr($data, $at + 4, 4))[1];
-            if ($at + 8 + $size > $end || $type === 'ANIM' || $type === 'ANMF') return false;
-            if ($type === 'VP8 ' || $type === 'VP8L') $found = true;
-        }
-        return $found;
     }
 
     /**

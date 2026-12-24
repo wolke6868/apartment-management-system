@@ -57,7 +57,7 @@
                     <label for="avatarInp" style="cursor: pointer; color: #007bff; font-weight: bold;">
                         <i class="fas fa-camera"></i> Đổi ảnh đại diện
                     </label>
-                    <input type="file" name="avatar" id="avatarInp" accept=".jpg,.jpeg,.png,.webp" style="display: none;" onchange="previewFile()">
+                    <input type="file" name="avatar" id="avatarInp" accept=".jpg,.jpeg,.png" style="display: none;" onchange="previewFile()">
                 </div>
 
                 <div class="form-group">

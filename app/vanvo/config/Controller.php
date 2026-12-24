@@ -16,9 +16,12 @@ class Controller {
 
     /** Removes an image that no row uses any more. Only files of the private storage can be removed. */
     protected function removeMedia($kind, $name) {
-        if (MediaStorage::isManaged($name) && !$this->model('Media')->isReferenced($kind, $name)
-                && !MediaStorage::delete($kind, $name)) {
-            error_log("Media file not removed: $kind/$name");
+        if (!MediaStorage::isManaged($name) || $this->model('Media')->isReferenced($kind, $name)) return;
+        // The database change is already done: a storage problem here must not turn it into an error page.
+        try {
+            if (!MediaStorage::delete($kind, $name)) error_log("Media file not removed: $kind/$name");
+        } catch (RuntimeException $e) {
+            error_log("Media file not removed: $kind/$name (" . $e->getMessage() . ')');
         }
     }
 

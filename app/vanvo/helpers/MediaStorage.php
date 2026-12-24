@@ -7,19 +7,20 @@
  */
 class MediaStorage {
     const KINDS = ['avatars', 'buildings'];
-    const NAME = '/^[0-9a-f]{32}\.(jpg|png|webp)\z/';
-    const TYPES = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    const NAME = '/^[0-9a-f]{32}\.(jpg|png)\z/';
+    const TYPES = ['jpg' => 'image/jpeg', 'png' => 'image/png'];
 
     public static function isManaged($name) {
         return is_string($name) && preg_match(self::NAME, $name) === 1;
     }
 
-    /** Real path of the directory of one kind; created on first use. */
-    public static function directory($kind) {
+    /** Real path of the directory of one kind; created on first use. Null if missing and not to be created. */
+    public static function directory($kind, $create = true) {
         if (!in_array($kind, self::KINDS, true)) throw new InvalidArgumentException('Unknown media kind.');
         if (!preg_match('#^([A-Za-z]:[\\\\/]|/)#', MEDIA_ROOT)) throw new RuntimeException('Media root must be an absolute path.');
 
         $wanted = rtrim(MEDIA_ROOT, '/\\') . DIRECTORY_SEPARATOR . $kind;
+        if (!$create && !file_exists($wanted)) return null;
         if (!is_dir($wanted) && !@mkdir($wanted, 0700, true) && !is_dir($wanted)) {
             throw new RuntimeException('Media directory cannot be created.');
         }
@@ -39,7 +40,8 @@ class MediaStorage {
     /** Full path of an existing stored file, or null. */
     public static function path($kind, $name) {
         if (!self::isManaged($name)) return null;
-        $dir = self::directory($kind);
+        $dir = self::directory($kind, false); // reading and deleting never create anything
+        if ($dir === null) return null;
         $file = $dir . DIRECTORY_SEPARATOR . $name;
         if (!is_file($file) || is_link($file)) return null;
         $real = realpath($file);
@@ -50,15 +52,19 @@ class MediaStorage {
     public static function save($kind, $bytes, $extension) {
         if (!isset(self::TYPES[$extension])) throw new InvalidArgumentException('Unknown image type.');
         $name = bin2hex(random_bytes(16)) . '.' . $extension;
-        $file = self::directory($kind) . DIRECTORY_SEPARATOR . $name;
+        self::writeNew(self::directory($kind) . DIRECTORY_SEPARATOR . $name, $bytes);
+        return $name;
+    }
+
+    /** Creates a file that must not exist yet. A partly written file is removed. */
+    public static function writeNew($file, $bytes) {
         $handle = @fopen($file, 'xb');
         if ($handle === false) throw new RuntimeException('Media file cannot be created.');
-        $written = fwrite($handle, $bytes);
+        $written = @fwrite($handle, $bytes);
         if (!fclose($handle) || $written !== strlen($bytes)) {
             @unlink($file);
             throw new RuntimeException('Media file cannot be written.');
         }
-        return $name;
     }
 
     /** Removes a stored file. Anything that is not a managed file of this storage is left alone. */
