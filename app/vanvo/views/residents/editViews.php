@@ -57,7 +57,7 @@
 
             <div class="row-input">
                 <div class="col-input form-group">
-                    <label>CCCD / CMND <span style="color: red">*</span></label>
+                    <label>Số giấy tờ tùy thân <span style="color: red">*</span></label>
                     <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">
@@ -74,6 +74,7 @@
                 <div class="col-input form-group">
                     <label>Giới tính</label>
                     <select name="gender" class="form-control">
+                        <?php if(!in_array($data['resident']->gender, ['Nam', 'Nữ'], true)): ?><option value="" selected>(chưa xác định)</option><?php endif; ?>
                         <option value="Nam" <?php echo $data['resident']->gender == 'Nam' ? 'selected' : ''; ?>>Nam</option>
                         <option value="Nữ" <?php echo $data['resident']->gender == 'Nữ' ? 'selected' : ''; ?>>Nữ</option>
                     </select>

@@ -21,6 +21,9 @@ require_once 'vanvo/helpers/Input.php';
 require_once 'vanvo/helpers/Csrf.php';
 require_once 'vanvo/helpers/SessionHelper.php';
 require_once 'vanvo/helpers/Auth.php';
+require_once 'vanvo/helpers/ResidentInput.php';
+require_once 'vanvo/helpers/RoomTakenException.php';
+require_once 'vanvo/services/BillingService.php';
 // Khởi chạy App
 $init = new App();
 ?>

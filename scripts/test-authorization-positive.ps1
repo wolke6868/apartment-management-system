@@ -269,11 +269,13 @@ try {
     $price = (Val 'SELECT CONCAT(price_lv1,'' '',price_lv2,'' '',price_lv3) FROM utility_prices ORDER BY id DESC LIMIT 1') -split ' '
     $prices = 'SELECT GROUP_CONCAT(price_lv1,price_lv2,price_lv3 ORDER BY id) FROM utility_prices'
     $oldPrices = Val $prices
-    Op $g $mgr 'enter water reading (form sends current prices)' '/residents/save_utility' @{ room_id = $a2; month = $Month; water_new = '15'; price_lv1 = $price[0]; price_lv2 = $price[1]; price_lv3 = $price[2] } "SELECT water_new FROM utility_readings WHERE apartment_id=$a2 AND month='$Month'" '15'
+    Op $g $mgr 'enter water reading (form sends current prices)' '/residents/save_utility' @{ room_id = $a2; month = $Month; water_new = '15'; water_old = '10'; price_lv1 = $price[0]; price_lv2 = $price[1]; price_lv3 = $price[2] } "SELECT water_new FROM utility_readings WHERE apartment_id=$a2 AND month='$Month'" '15'
     Add-Result $g 'manager 1' 'global water prices untouched' ((Val $prices) -eq $oldPrices) ''
     Read-Ok $g $mgr "/residents/detail/$a2" 'name="price_lv1"[^>]*readonly'
     Op $g $mgr 'management price' '/residents/save_management' @{ room_id = $a2; management_price = '6500' } "SELECT management_price FROM apartments WHERE id=$a2" '6500'
-    Op $g $mgr 'confirm payment' '/residents/confirm_payment' @{ room_id = $a2; month = $Month; total_money = '1234000' } "SELECT CONCAT(status,'|',total_money) FROM bills WHERE room_id=$a2 AND month='$Month'" '1|1234000'
+    $shown = [regex]::Match((Send-Http $mgr "/residents/detail/$a2").Body, 'id="issueModal"[\s\S]*?name="total_money" value="(\d+)"').Groups[1].Value
+    Op $g $mgr 'issue bill' '/residents/issue_bill' @{ room_id = $a2; month = $Month; total_money = $shown } "SELECT CONCAT(status,'|',total_money) FROM bills WHERE room_id=$a2 AND month='$Month'" "0|$shown"
+    Op $g $mgr 'confirm payment' '/residents/confirm_payment' @{ room_id = $a2; month = $Month; total_money = $shown } "SELECT CONCAT(status,'|',total_money) FROM bills WHERE room_id=$a2 AND month='$Month'" "1|$shown"
     Op $g $mgr 'edit apartment' "/apartments/edit/$a3" @{ status = 'debt'; room_type = 'ZZFX'; area = '31'; rent_price = '1100000' } "SELECT CONCAT(status,'|',rent_price) FROM apartments WHERE id=$a3" 'debt|1100000'
     Op $g $mgr 'basement configuration' "/apartments/basement?building_id=$b1" @{ update_config = '1'; basement_id = $p1; max_bikes = '11'; max_cars = '12'; fee_bike = '100'; fee_car = '200' } "SELECT CONCAT(max_motorbikes,'|',max_cars) FROM basements WHERE id=$p1" '11|12'
     $csv = New-Csv 'file_excel' @('name,phone,idcard,email,dob,gender', 'ZZFX Mgr import,0999400002,999000000402,,1990-01-01,Nam')

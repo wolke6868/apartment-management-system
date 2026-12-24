@@ -26,7 +26,8 @@ public function getAllManagers() {
         SELECT 
             u.*,
             GROUP_CONCAT(b.name SEPARATOR ', ') AS building_names,
-            COUNT(b.id) AS total_buildings
+            COUNT(b.id) AS total_buildings,
+            GROUP_CONCAT(b.id) AS building_ids
         FROM users u
         LEFT JOIN building_managers bm ON u.id = bm.manager_id
         LEFT JOIN buildings b ON b.id = bm.building_id

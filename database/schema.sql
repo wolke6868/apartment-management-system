@@ -1,4 +1,4 @@
--- Current schema of the Apartment system (structure only; includes migrations 001-003).
+-- Current schema of the Apartment system (structure only; includes migrations 001-004).
 -- Source: old phpMyAdmin dump. NOT yet compared with the live database on port 3306.
 -- Import only into apartment_test (scripts/setup-db.ps1).
 
@@ -65,6 +65,8 @@ CREATE TABLE `bills` (
   `room_id` int(11) NOT NULL,
   `month` varchar(7) NOT NULL COMMENT 'Format YYYY-MM',
   `total_money` int(11) NOT NULL DEFAULT 0,
+  `issued_at` datetime DEFAULT NULL,
+  `calculation_snapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`calculation_snapshot`)),
   `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '0: Chưa thanh toán, 1: Đã thanh toán',
   `paid_at` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -251,7 +253,7 @@ CREATE TABLE `schema_migrations` (
   PRIMARY KEY (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication'), ('002_reset_legacy_credentials'), ('003_unique_user_email');
+INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication'), ('002_reset_legacy_credentials'), ('003_unique_user_email'), ('004_bill_issuance');
 
 -- --------------------------------------------------------
 

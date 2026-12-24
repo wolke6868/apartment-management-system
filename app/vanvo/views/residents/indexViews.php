@@ -58,7 +58,7 @@
             </div>
             <div class="search-box">
                 <i class="fas fa-search"></i>
-                <input type="text" id="searchResident" placeholder="Nhập tên, SĐT, CCCD để tìm..." onkeyup="filterTable()">
+                <input type="text" id="searchResident" placeholder="Nhập tên, SĐT, số giấy tờ để tìm..." onkeyup="filterTable()">
             </div>
         </div>
 

@@ -125,7 +125,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             <div style="display: flex; gap: 20px; align-items: center;">
                 <div class="search-box">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="searchResident" placeholder="Nhập tên, SĐT, CCCD để tìm..." onkeyup="filterTable()">
+                    <input type="text" id="searchResident" placeholder="Nhập tên, SĐT, số giấy tờ để tìm..." onkeyup="filterTable()">
                 </div>
 
                 <div class="btn-group">

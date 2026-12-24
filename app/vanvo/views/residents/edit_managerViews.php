@@ -155,7 +155,7 @@ $bid = Auth::id($_GET['building_id'] ?? null) ?? '';
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">CCCD / CMND <span>*</span></label>
+                        <label class="form-label">Số giấy tờ tùy thân <span>*</span></label>
                         <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                     </div>
                     <div class="form-group">
@@ -172,9 +172,9 @@ $bid = Auth::id($_GET['building_id'] ?? null) ?? '';
                     <div class="form-group">
                         <label class="form-label">Giới tính</label>
                         <select name="gender" class="form-control">
+                            <?php if(!in_array($data['resident']->gender, ['Nam', 'Nữ'], true)): ?><option value="" selected>(chưa xác định)</option><?php endif; ?>
                             <option value="Nam" <?php echo $data['resident']->gender == 'Nam' ? 'selected' : ''; ?>>Nam</option>
                             <option value="Nữ" <?php echo $data['resident']->gender == 'Nữ' ? 'selected' : ''; ?>>Nữ</option>
-                            <option value="Khác" <?php echo $data['resident']->gender == 'Khác' ? 'selected' : ''; ?>>Khác</option>
                         </select>
                     </div>
                 </div>

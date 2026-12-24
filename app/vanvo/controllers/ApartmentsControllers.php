@@ -353,66 +353,19 @@ class ApartmentsControllers extends Controller {
     }
     // DASHBOARD QUẢN LÝ HỘ (CHI TIẾT PHÒNG)
     public function dashboard($room_id) {
-        // 1. Load các Models cần thiết
-        $aptModel = $this->model('Apartment');
-        $residentModel = $this->model('Resident');
-        $vehicleModel = $this->model('Vehicle');
-        $this->utilityModel = $this->model('Utility'); // (Cần tạo Model này - xem Bước 3)
-        
-        // 2. Lấy thông tin cơ bản
         $room = Auth::requireApartment($room_id);
         $room_id = (int)$room->id;
-        
-        // 3. Lấy chủ hộ (Người đầu tiên trong danh sách hoặc người được đánh dấu)
-        // Tạm thời lấy danh sách cư dân, người đầu tiên coi là đại diện
-        $residents = $residentModel->getResidentsByRoom($room_id); // Bạn cần viết hàm này trong ResidentModel
-        $head_of_household = !empty($residents) ? $residents[0] : null;
 
-        // 4. Lấy thông tin Xe
-        // Cần lấy danh sách xe thuộc phòng này (Logic hơi phức tạp vì xe gắn với Resident)
-        // Ta sẽ lấy xe của tất cả cư dân trong phòng
-        $vehicle_count = 0;
-        $vehicle_fee = 0;
-        $vehicles = [];
-        
-        // Giả lập dữ liệu xe (Logic thực tế bạn cần query JOIN bảng vehicles và residents)
-        // $vehicles = $vehicleModel->getVehiclesByRoom($room_id); 
-        // Tạm thời để trống hoặc query sau
+        // Cùng một nguồn số liệu với trang chi tiết phòng.
+        $billing = new BillingService;
+        $period = BillingPeriod::current();
+        $quote = $billing->quote($room_id, $period);
+        $bill = $billing->findBill($room_id, $period);
 
-        // 5. Lấy chỉ số Điện Nước tháng này (Giả sử tháng hiện tại)
-        $current_month = date('Y-m');
-        $utilities = $this->utilityModel->getReadingByMonth($room_id, $current_month);
-        
-        // Giá điện nước mặc định (Nên lưu trong bảng buildings)
-        $price_elec = 3500; 
-        $price_water = 15000;
-
-        $elec_usage = ($utilities) ? ($utilities->elec_new - $utilities->elec_old) : 0;
-        $water_usage = ($utilities) ? ($utilities->water_new - $utilities->water_old) : 0;
-        
-        $bill_elec = $elec_usage * $price_elec;
-        $bill_water = $water_usage * $price_water;
-
-        // 6. Tổng hợp Bill tạm tính
-        $total_bill = $room->rent_price + $vehicle_fee + $bill_elec + $bill_water;
-
-        $data = [
-            'room' => $room,
-            'head' => $head_of_household,
-            'residents_count' => count($residents),
-            'vehicle_count' => $vehicle_count,
-            'utilities' => $utilities,
-            'usage' => ['elec' => $elec_usage, 'water' => $water_usage],
-            'bill' => [
-                'rent' => $room->rent_price,
-                'elec' => $bill_elec,
-                'water' => $bill_water,
-                'vehicle' => $vehicle_fee,
-                'total' => $total_bill
-            ]
-        ];
-
-        $this->view('apartments/dashboard', $data);
+        $this->view('apartments/dashboard', [
+            'room' => $quote['room'], 'period' => $period, 'quote' => $quote,
+            'bill' => $bill ?: null
+        ]);
     }
     // Cập nhật giá quản lý cho phòng
     public function updateManagementPrice($id, $price) {

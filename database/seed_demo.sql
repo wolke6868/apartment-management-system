@@ -35,6 +35,7 @@ DELETE FROM login_throttle;
 
 SET @m  = DATE_FORMAT(CURDATE(), '%Y-%m');
 SET @pm = DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m');
+SET @ppm = DATE_FORMAT(CURDATE() - INTERVAL 2 MONTH, '%Y-%m');
 
 INSERT INTO users (id, fullname, email, phone, password, role, avatar, password_changed_at) VALUES
 (1, 'Demo Admin',        'admin@example.test',     '0000000001', @hash_admin, 'admin',    'default_user.png', NOW()),
@@ -77,7 +78,7 @@ INSERT INTO vehicles (id, resident_id, building_id, basement_id, vehicle_type, l
 
 INSERT INTO services (id, building_id, name, description, price, unit) VALUES
 (1, 1, 'Demo Gym',      'Fake service', 200000, 'Tháng'),
-(2, 1, 'Demo Cleaning', 'Fake service', 100000, 'Lần'),
+(2, 1, 'Demo Cleaning', 'Fake service', 100000, 'Tháng'),
 (3, 2, 'Demo Pool',     'Fake service', 150000, 'Tháng'),
 (4, 2, 'Demo Hall',     'Fake service', 300000, 'Lần');
 INSERT INTO apartment_services (id, apartment_id, service_id) VALUES (1, 1, 1), (2, 2, 2), (3, 4, 3);
@@ -96,12 +97,17 @@ INSERT INTO utility_readings (id, apartment_id, month, elec_old, elec_new, water
 (1, 1, @pm, 0, 0, 0, 10), (2, 2, @pm, 0, 0, 0, 8),  (3, 4, @pm, 0, 0, 0, 12),
 (4, 1, @m,  0, 0, 10, 22), (5, 2, @m, 0, 0, 8, 17), (6, 4, @m,  0, 0, 12, 27);
 
+-- Legacy bills (made before invoices were issued): no issued_at, no snapshot.
 INSERT INTO bills (id, room_id, month, total_money, status, paid_at) VALUES
 (1, 1, @pm, 3300000, 1, NOW()),
-(2, 2, @pm, 3280000, 1, NOW()),
-(3, 4, @pm, 6000000, 1, NOW()),
 (4, 1, @m,  3320000, 1, NOW()),
 (5, 2, @m,  3350000, 0, NULL),
-(6, 4, @m,  6050000, 0, NULL);
+(7, 1, @ppm, 3290000, 0, NULL);
+
+-- Issued bills: unpaid of an earlier period, paid, unpaid of the current period.
+INSERT INTO bills (id, room_id, month, total_money, issued_at, calculation_snapshot, status, paid_at) VALUES
+(2, 2, @pm, 4418800, NOW(), JSON_OBJECT('v', 1, 'period', @pm, 'items', JSON_OBJECT('rent', 3000000, 'water', 108800, 'vehicle', 1000000, 'service', 100000, 'management', 210000), 'total', 4418800, 'water', JSON_OBJECT('opening', 0, 'closing', 8, 'lines', JSON_ARRAY())), 0, NULL),
+(3, 4, @pm, 6376400, NOW(), JSON_OBJECT('v', 1, 'period', @pm, 'items', JSON_OBJECT('rent', 5500000, 'water', 186400, 'vehicle', 120000, 'service', 150000, 'management', 420000), 'total', 6376400, 'water', JSON_OBJECT('opening', 0, 'closing', 12, 'lines', JSON_ARRAY())), 1, NOW()),
+(6, 4, @m,  6434000, NOW(), JSON_OBJECT('v', 1, 'period', @m, 'items', JSON_OBJECT('rent', 5500000, 'water', 244000, 'vehicle', 120000, 'service', 150000, 'management', 420000), 'total', 6434000, 'water', JSON_OBJECT('opening', 12, 'closing', 27, 'lines', JSON_ARRAY())), 0, NULL);
 
 COMMIT;

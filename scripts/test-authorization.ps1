@@ -160,6 +160,7 @@ try {
         @('/residents/add?building_id=1', $null), @('/residents/add?building_id=1', $resident),
         @('/residents/import_view?building_id=1', $null), @('/residents/download_sample', $null), @('/residents/import', @{ return_building = '1' }),
         @('/residents/detail/1', $null), @('/residents/detail_manager/1', $null), @('/residents/assign_manager/1', $null),
+        @('/residents/issue_bill', @{ room_id = '2'; month = (Get-Date -Format 'yyyy-MM'); total_money = '1' }),
         @('/residents/confirm_payment', @{ room_id = '2'; month = (Get-Date -Format 'yyyy-MM'); total_money = '1' }),
         @('/residents/save_utility', @{ room_id = '1'; month = (Get-Date -Format 'yyyy-MM'); water_new = '999'; price_lv1 = '1'; price_lv2 = '1'; price_lv3 = '1' }),
         @('/residents/save_services', @{ room_id = '1' }), @('/residents/save_management', @{ room_id = '1'; management_price = '1' }),
@@ -215,6 +216,7 @@ try {
             @("/residents/add?building_id=$($s.myb)", (With $resident @{ phone = $s.myphone })),
             @("/residents/import_view?building_id=$($s.ob)", $null),
             @("/residents/detail/$($s.oa)", $null),
+            @('/residents/issue_bill', @{ room_id = "$($s.oa)"; month = (Get-Date -Format 'yyyy-MM'); total_money = '1' }),
             @('/residents/confirm_payment', @{ room_id = "$($s.oa)"; month = (Get-Date -Format 'yyyy-MM'); total_money = '1' }),
             @('/residents/save_utility', @{ room_id = "$($s.oa)"; month = (Get-Date -Format 'yyyy-MM'); water_new = '999' }),
             @('/residents/save_services', @{ room_id = "$($s.oa)" }),
@@ -307,9 +309,14 @@ try {
     $month = Get-Date -Format 'yyyy-MM'
     Test-Write $g $admin 'edit apartment' '/apartments/edit/5' @{ status = 'maintenance'; room_type = 'Studio'; area = '35'; rent_price = '3300000' } 'SELECT status FROM apartments WHERE id=5' 'maintenance'
     Test-Write $g $admin 'management price' '/residents/save_management' @{ room_id = '4'; management_price = '7100' } 'SELECT management_price FROM apartments WHERE id=4' '7100'
-    Test-Write $g $admin 'water reading + global price' '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = '30'; price_lv1 = '9500'; price_lv2 = '17500'; price_lv3 = '19500' } 'SELECT price_lv1 FROM utility_prices WHERE id=3' '9500'
+    Test-Write $g $admin 'water reading + global price' '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = ''; price_lv1 = '9500'; price_lv2 = '17500'; price_lv3 = '19500' } 'SELECT price_lv1 FROM utility_prices WHERE id=2' '9500'
+    Add-Result $g 'admin' 'the price change does not reach the other building' ([string](Sql 'SELECT price_lv1 FROM utility_prices WHERE id=3') -eq '9200') ''
     Test-Write $g $admin 'room services' '/residents/save_services' @{ room_id = '1'; 'services[]' = '2' } 'SELECT service_id FROM apartment_services WHERE apartment_id=1' '2'
-    Test-Write $g $admin 'confirm payment' '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = '3350000' } "SELECT COUNT(*)>0 FROM bills WHERE room_id=2 AND status=1" '1'
+    # room 4 has an issued bill in the seed: its stored total is collected, whatever the 7100 price above changes
+    Test-Write $g $admin 'confirm payment' '/residents/confirm_payment' @{ room_id = '4'; month = $month; total_money = '6434000' } "SELECT CONCAT(status,0x2F,total_money) FROM bills WHERE room_id=4 AND month='$month'" '1/6434000'
+    Sql 'DELETE FROM bills WHERE id=4' | Out-Null
+    $shown = [regex]::Match((Send-Http $admin '/residents/detail/1').Body, 'id="issueModal"[\s\S]*?name="total_money" value="(\d+)"').Groups[1].Value
+    Test-Write $g $admin 'issue bill' '/residents/issue_bill' @{ room_id = '1'; month = $month; total_money = $shown } "SELECT COUNT(*) FROM bills WHERE room_id=1 AND month='$month' AND status=0" '1'
     Test-Write $g $admin 'add service' '/services/add' @{ building_id = '2'; name = 'Authz Svc'; description = 'x'; price = '1'; unit = 'x' } "SELECT COUNT(*) FROM services WHERE name='Authz Svc'" '1'
     Test-Write $g $admin 'delete service' '/services/delete/4' @{ return_building = '2' } 'SELECT COUNT(*) FROM services WHERE id=4' '0'
     Test-Write $g $admin 'add manager' '/managers/add' @{ fullname = 'Authz Mgr'; phone = '0000000700'; email = 'am@example.test' } "SELECT role FROM users WHERE phone='0000000700'" 'manager'

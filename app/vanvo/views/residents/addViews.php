@@ -79,8 +79,8 @@
 
             <div class="row-input">
                 <div class="col-input form-group">
-                    <label>CCCD / CMND <span style="color: red">*</span></label>
-                    <input type="text" name="id_card" class="form-control" required placeholder="Nhập số CCCD/CMND...">
+                    <label>Số giấy tờ tùy thân <span style="color: red">*</span></label>
+                    <input type="text" name="id_card" class="form-control" required placeholder="Nhập số giấy tờ tùy thân...">
                 </div>
                 <div class="col-input form-group">
                     <label>Email liên hệ <span style="color: red">*</span></label>

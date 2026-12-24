@@ -14,27 +14,7 @@ class BillModels {
         return $this->db->single();
     }
 
-    // Lưu hoặc Cập nhật trạng thái thanh toán
-    public function updatePaymentStatus($room_id, $month, $total, $status) {
-        // Kiểm tra xem bill đã tồn tại chưa
-        $bill = $this->getBill($room_id, $month);
-
-        if ($bill) {
-            // Update
-            $this->db->query("UPDATE bills SET status = :status, total_money = :total, paid_at = NOW() WHERE id = :id");
-            $this->db->bind(':status', $status);
-            $this->db->bind(':total', $total);
-            $this->db->bind(':id', $bill->id);
-        } else {
-            // Insert mới
-            $this->db->query("INSERT INTO bills (room_id, month, total_money, status, paid_at) VALUES (:room_id, :month, :total, :status, NOW())");
-            $this->db->bind(':room_id', $room_id);
-            $this->db->bind(':month', $month);
-            $this->db->bind(':total', $total);
-            $this->db->bind(':status', $status);
-        }
-        return $this->db->execute();
-    }
+    // Ghi nhận thanh toán: chỉ qua BillingService::confirmPayment.
 
     // Tính tổng tiền ĐÃ THU (Có lọc theo tòa nhà)
     public function getTotalRevenue($month, $building_id = null) {

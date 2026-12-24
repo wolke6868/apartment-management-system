@@ -92,29 +92,31 @@ class ApartmentModels {
         return $this->db->execute();
     }
 
-   // 7. Gán cư dân vào phòng (Và tự động đổi trạng thái thành rented)
-    public function assignResident($apartment_id, $resident_id) {
-        // Cập nhật: Gán ID cư dân VÀ đổi status thành 'rented'
-        $sql = "UPDATE apartments 
-                SET resident_id = :res_id, 
-                    status = 'rented' 
-                WHERE id = :apt_id";
-        
-        $this->db->query($sql);
-        $this->db->bind(':res_id', $resident_id);
-        $this->db->bind(':apt_id', $apartment_id);
-        
-        return $this->db->execute();
+    /** A room in maintenance, or registered to somebody else, cannot be given to a resident. */
+    public function canReceiveResident($apartment_id, $resident_id = null, $lock = false) {
+        $this->db->query("SELECT resident_id, status FROM apartments WHERE id = :id" . ($lock ? " FOR UPDATE" : ""));
+        $this->db->bind(':id', $apartment_id);
+        $room = $this->db->single();
+        return $room && $room->status !== 'maintenance'
+            && ($room->resident_id === null || (int)$room->resident_id === (int)$resident_id);
     }
-    // 8. Gỡ cư dân khỏi phòng (Reset phòng về trạng thái trống)
+
+    // 7. Gán cư dân vào phòng (Và tự động đổi trạng thái thành rented). False: phòng không nhận được.
+    public function assignResident($apartment_id, $resident_id) {
+        return Database::transaction(function () use ($apartment_id, $resident_id) {
+            if (!$this->canReceiveResident($apartment_id, $resident_id, true)) return false;
+            $this->db->query("UPDATE apartments SET resident_id = :res_id, status = 'rented' WHERE id = :apt_id");
+            $this->db->bind(':res_id', $resident_id);
+            $this->db->bind(':apt_id', $apartment_id);
+            return $this->db->execute();
+        });
+    }
+
+    // 8. Gỡ cư dân khỏi phòng. Phòng đang bảo trì giữ nguyên trạng thái; hóa đơn cũ được giữ.
     public function removeResidentFromApartment($resident_id) {
-        // Tìm phòng đang chứa cư dân này
-        $sql = "UPDATE apartments 
-                SET resident_id = NULL, 
-                    status = 'available' 
-                WHERE resident_id = :res_id";
-        
-        $this->db->query($sql);
+        $this->db->query("UPDATE apartments
+                          SET resident_id = NULL, status = IF(status = 'maintenance', 'maintenance', 'available')
+                          WHERE resident_id = :res_id");
         $this->db->bind(':res_id', $resident_id);
         return $this->db->execute();
     }

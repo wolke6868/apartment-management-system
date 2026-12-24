@@ -1,4 +1,17 @@
-<?php require_once APPROOT . '/views/inc/header.php'; ?>
+<?php require_once APPROOT . '/views/inc/header.php';
+$room = $data['room'];
+$quote = $data['quote'];
+$head = $quote['resident'];
+$meter = $quote['meter'];
+$bill = $data['bill'];
+$state = BillingService::state($bill);
+$stored = in_array($state, ['issued', 'paid'], true) ? BillingService::snapshot($bill) : null;
+$items = $state === 'none' ? $quote['items'] : ($stored['items'] ?? null);
+$total = $state === 'none' ? $quote['total'] : ($state === 'unverified' ? null : (int)$bill->total_money);
+$titles = ['none' => 'Hóa đơn tạm tính (chưa phát hành)', 'issued' => 'Hóa đơn đã phát hành, chưa thu', 'paid' => 'Hóa đơn đã thu', 'unverified' => 'Hóa đơn cần xác minh'];
+$money = function ($value) { return $value === null ? '—' : number_format($value) . ' đ'; };
+$statuses = ['available' => 'Trống', 'rented' => 'Đang thuê', 'maintenance' => 'Bảo trì', 'debt' => 'Nợ phí'];
+?>
 
 <style>
     /* Layout Dashboard */
@@ -47,141 +60,100 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
         <div>
             <h2 style="color: #CF4B00; margin: 0;">
-                <i class="fas fa-door-closed"></i> Phòng <?php echo e($data['room']->name); ?>
+                <i class="fas fa-door-closed"></i> Phòng <?php echo e($room->full_room_name); ?>
             </h2>
-            <span style="color: #888;">Tầng <?php echo e($data['room']->floor); ?> - Loại: <?php echo e($data['room']->type); ?></span>
+            <span style="color: #888;">Tầng <?php echo e($room->floor_number); ?> - Loại: <?php echo e($room->room_type); ?> - <?php echo e($statuses[$room->status] ?? $room->status); ?></span>
         </div>
         <div>
-            <button class="btn-header" style="background: #0d6efd;" onclick="alert('Tính năng nhập liệu đang phát triển')">
-                <i class="fas fa-edit"></i> Nhập Điện/Nước
-            </button>
+            <a class="btn-header" style="background: #0d6efd; text-decoration: none;" href="<?php echo URLROOT; ?>/residents/detail/<?php echo (int)$room->id; ?>">
+                <i class="fas fa-edit"></i> Chỉ số nước &amp; hóa đơn
+            </a>
         </div>
     </div>
 
     <div class="dashboard-grid">
-        
+
         <div class="left-col">
-            
+
             <div class="card-box">
                 <div class="card-header">
                     <h4 class="card-title"><i class="fas fa-user-tie"></i> Thông tin Chủ hộ</h4>
-                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e($data['room']->building_id); ?>" style="font-size: 0.9em; text-decoration: none;">Quản lý cư dân</a>
+                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e($room->building_id); ?>" style="font-size: 0.9em; text-decoration: none;">Quản lý cư dân</a>
                 </div>
-                <?php if($data['head']): ?>
+                <?php if($head): ?>
                     <div class="stat-row">
                         <span class="stat-label">Họ và tên:</span>
-                        <span class="stat-val" style="font-size: 1.2em;"><?php echo e($data['head']->fullname); ?></span>
+                        <span class="stat-val" style="font-size: 1.2em;"><?php echo e($head->fullname); ?></span>
                     </div>
                     <div class="stat-row">
                         <span class="stat-label">Số điện thoại:</span>
-                        <span class="stat-val"><?php echo e($data['head']->phone); ?></span>
-                    </div>
-                    <div class="stat-row">
-                        <span class="stat-label">Tổng thành viên:</span>
-                        <span class="stat-val"><?php echo e($data['residents_count']); ?> người</span>
+                        <span class="stat-val"><?php echo e($head->phone); ?></span>
                     </div>
                     <div class="stat-row">
                         <span class="stat-label">Số lượng xe:</span>
-                        <span class="stat-val"><?php echo e($data['vehicle_count']); ?> xe</span>
+                        <span class="stat-val"><?php echo e(count($quote['vehicles'])); ?> xe</span>
                     </div>
                 <?php else: ?>
                     <div style="text-align: center; color: #999; padding: 20px;">
                         Chưa có thông tin chủ hộ. <br>
-                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($data['room']->id); ?>">Thêm cư dân ngay</a>
+                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo (int)$room->id; ?>">Thêm cư dân ngay</a>
                     </div>
                 <?php endif; ?>
             </div>
 
             <div class="card-box">
                 <div class="card-header">
-                    <h4 class="card-title"><i class="fas fa-bolt"></i> Chỉ số Điện & Nước (Tháng này)</h4>
-                    <span style="font-size: 0.8em; background: #eee; padding: 4px 8px; border-radius: 4px;">Tự động chốt: 30/tháng</span>
+                    <h4 class="card-title"><i class="fas fa-tint"></i> Chỉ số Nước kỳ <?php echo e(BillingPeriod::label($data['period'])); ?></h4>
                 </div>
-                
-                <div class="util-item">
-                    <div style="display: flex; justify-content: space-between;">
-                        <strong><i class="fas fa-plug" style="color: #ffc107;"></i> Điện năng tiêu thụ</strong>
-                        <span><?php echo number_format($data['usage']['elec']); ?> kWh</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-bar bg-elec" style="width: <?php echo e(min(($data['usage']['elec']/300)*100, 100)); ?>%;"></div>
-                    </div>
-                    <small style="color: #999;">Chỉ số cũ: <?php echo e($data['utilities']->elec_old ?? 0); ?> - Mới: <?php echo e($data['utilities']->elec_new ?? 0); ?></small>
-                </div>
-
-                <div class="util-item">
-                    <div style="display: flex; justify-content: space-between;">
-                        <strong><i class="fas fa-tint" style="color: #0dcaf0;"></i> Nước sinh hoạt</strong>
-                        <span><?php echo number_format($data['usage']['water']); ?> m³</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-bar bg-water" style="width: <?php echo e(min(($data['usage']['water']/30)*100, 100)); ?>%;"></div>
-                    </div>
-                    <small style="color: #999;">Chỉ số cũ: <?php echo e($data['utilities']->water_old ?? 0); ?> - Mới: <?php echo e($data['utilities']->water_new ?? 0); ?></small>
-                </div>
+                <div class="stat-row"><span class="stat-label">Chỉ số cũ:</span><span class="stat-val"><?php echo e($meter['opening'] ?? '—'); ?></span></div>
+                <div class="stat-row"><span class="stat-label">Chỉ số mới:</span><span class="stat-val"><?php echo e($meter['closing'] ?? '—'); ?></span></div>
+                <div class="stat-row"><span class="stat-label">Tiêu thụ:</span><span class="stat-val"><?php echo e($meter['usage'] ?? '—'); ?> m³</span></div>
             </div>
 
         </div>
 
         <div class="right-col">
-            
+
             <div class="card-box" style="border-top: 5px solid #CF4B00;">
                 <div class="card-header">
-                    <h4 class="card-title"><i class="fas fa-file-invoice-dollar"></i> Hóa đơn tạm tính</h4>
+                    <h4 class="card-title"><i class="fas fa-file-invoice-dollar"></i> <?php echo e($titles[$state]); ?></h4>
                 </div>
                 <table class="bill-table">
+                    <?php if($items !== null): foreach(['rent' => 'Tiền phòng', 'water' => 'Nước', 'vehicle' => 'Gửi xe', 'service' => 'Dịch vụ khác', 'management' => 'Phí quản lý'] as $key => $title): ?>
                     <tr>
-                        <td>Tiền phòng</td>
-                        <td style="text-align: right;"><?php echo number_format($data['bill']['rent']); ?></td>
+                        <td><?php echo e($title); ?></td>
+                        <td style="text-align: right;"><?php echo e($money($items[$key])); ?></td>
                     </tr>
-                    <tr>
-                        <td>Điện</td>
-                        <td style="text-align: right;"><?php echo number_format($data['bill']['elec']); ?></td>
-                    </tr>
-                    <tr>
-                        <td>Nước</td>
-                        <td style="text-align: right;"><?php echo number_format($data['bill']['water']); ?></td>
-                    </tr>
-                    <tr>
-                        <td>Gửi xe</td>
-                        <td style="text-align: right;"><?php echo number_format($data['bill']['vehicle']); ?></td>
-                    </tr>
-                    <tr>
-                        <td>Dịch vụ khác</td>
-                        <td style="text-align: right;">0</td>
-                    </tr>
+                    <?php endforeach; endif; ?>
                     <tr>
                         <td class="bill-total">TỔNG CỘNG</td>
-                        <td class="bill-total" style="text-align: right;">
-                            <?php echo number_format($data['bill']['total']); ?> đ
-                        </td>
+                        <td class="bill-total" style="text-align: right;"><?php echo e($money($total)); ?></td>
                     </tr>
                 </table>
-                <button style="width: 100%; margin-top: 15px; padding: 10px; background: #CF4B00; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
-                    <i class="fas fa-paper-plane"></i> Xuất & Gửi Hóa Đơn
-                </button>
+                <?php if($state === 'none' && $quote['problems']): ?>
+                    <ul style="color: #c0392b; font-size: 0.85em; padding-left: 18px;">
+                        <?php foreach($quote['problems'] as $problem): ?><li><?php echo e($problem); ?></li><?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
             </div>
 
             <div class="card-box">
                 <div class="card-header">
-                    <h4 class="card-title"><i class="fas fa-concierge-bell"></i> Dịch vụ</h4>
-                    <i class="fas fa-plus-circle" style="color: #28a745; cursor: pointer;"></i>
+                    <h4 class="card-title"><i class="fas fa-concierge-bell"></i> Dịch vụ đã đăng ký</h4>
                 </div>
                 <ul style="list-style: none; padding: 0; margin: 0; color: #555;">
-                    <li style="padding: 8px 0; border-bottom: 1px dashed #eee;">
-                        <i class="fas fa-check-circle" style="color: #28a745; margin-right: 5px;"></i> Vệ sinh hành lang
-                    </li>
-                    <li style="padding: 8px 0; border-bottom: 1px dashed #eee;">
-                        <i class="fas fa-check-circle" style="color: #28a745; margin-right: 5px;"></i> Internet (Gói Basic)
-                    </li>
-                    <li style="padding: 8px 0; color: #999; font-style: italic;">
-                        Chưa đăng ký thêm dịch vụ nào.
-                    </li>
+                    <?php foreach($quote['services'] as $service): ?>
+                        <li style="padding: 8px 0; border-bottom: 1px dashed #eee;">
+                            <i class="fas fa-check-circle" style="color: #28a745; margin-right: 5px;"></i> <?php echo e($service->name); ?>
+                        </li>
+                    <?php endforeach; ?>
+                    <?php if(!$quote['services']): ?>
+                        <li style="padding: 8px 0; color: #999; font-style: italic;">Chưa đăng ký dịch vụ nào.</li>
+                    <?php endif; ?>
                 </ul>
             </div>
 
         </div>
     </div>
 </div>
-
 <?php require_once APPROOT . '/views/inc/footer.php'; ?>

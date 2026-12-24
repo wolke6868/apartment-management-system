@@ -36,7 +36,8 @@ class ManagersControllers extends Controller {
             
             // Logic Gỡ Manager khỏi tòa nhà
             if (isset($_POST['remove_id'])) {
-                $this->managerModel->removeManagerFromBuilding($_POST['remove_id'], $building_id);
+                $target = $this->requireManagerTarget($_POST['remove_id']);
+                $this->managerModel->removeManagerFromBuilding($target->id, $building_id);
                 flash('msg_flash', 'Đã hủy quyền quản lý thành công!'); // SweetAlert sẽ hiện cái này
             }
             

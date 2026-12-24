@@ -10,7 +10,7 @@ class CsvHelper {
     // Accepted header names (start of the cell, lower case), in column order.
     const NAME = '/^(name|fullname|họ và tên|họ tên|tên)/u';
     const PHONE = '/^(phone|số điện thoại|điện thoại|sđt|sdt)/u';
-    const ID_CARD = '/^(idcard|id_card|cccd|cmnd)/u';
+    const ID_CARD = '/^(idcard|id_card|cccd|cmnd|số giấy tờ)/u';
     const EMAIL = '/^(email|e-mail)/u';
     const DOB = '/^(dob|ngày sinh)/u';
     const GENDER = '/^(gender|giới tính)/u';

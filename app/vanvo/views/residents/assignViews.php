@@ -124,8 +124,8 @@
 
                 <div class="row-input">
                     <div class="form-group">
-                        <label>CCCD / CMND <span style="color: red">*</span></label>
-                        <input type="text" id="id_card" name="id_card" class="form-control" required placeholder="0xxxxxxxxxxx" maxlength="12">
+                        <label>Số giấy tờ tùy thân <span style="color: red">*</span></label>
+                        <input type="text" id="id_card" name="id_card" class="form-control" required placeholder="6-20 chữ số hoặc chữ cái" maxlength="20">
                     </div>
                     <div class="form-group">
                         <label>Email <span style="color: red">*</span></label>
@@ -245,8 +245,8 @@
             
             <h3 style="margin-top: 0; color: #333;">Nhập danh sách cư dân từ file CSV</h3>
             <p style="color: #666; margin-bottom: 30px;">
-                Chọn file .csv đã chuẩn bị để tải lên.<br>
-                Hệ thống sẽ tự động bỏ qua các dòng bị trùng SĐT hoặc CCCD.
+                Chọn file .csv đã chuẩn bị để tải lên.<br> Khi gán vào căn hộ này, file chỉ được có <b>một hồ sơ</b>.<br>
+                Hệ thống sẽ tự động bỏ qua các dòng bị trùng SĐT hoặc số giấy tờ tùy thân.
             </p>
 
             <form action="<?php echo URLROOT; ?>/residents/import" method="post" enctype="multipart/form-data" style="max-width: 400px; margin: 0 auto;">
@@ -339,8 +339,8 @@
         var cccd = document.getElementById('id_card').value;
         var phone = document.getElementById('phone').value;
 
-        if (cccd.length !== 12 || cccd[0] !== '0') {
-            showAlert("CCCD phải có đúng 12 số và bắt đầu bằng số 0!");
+        if (!/^[A-Za-z0-9]{6,20}$/.test(cccd.trim())) {
+            showAlert("Số giấy tờ tùy thân gồm 6 đến 20 chữ số hoặc chữ cái!");
             return;
         }
         if (phone.length !== 10 || phone[0] !== '0') {

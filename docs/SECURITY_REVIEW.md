@@ -26,6 +26,8 @@ Tài liệu ghi lại một đợt rà soát nội bộ, trên môi trường th
 
 ## 3. Kết quả test
 
+Bảng dưới là kết quả tại mốc `p0-security-reviewed-v1`. Kết quả sau phần sửa nghiệp vụ (PROMPT 011) ở mục 8.
+
 | Bộ | Pass | Fail | Blocked | Ghi chú |
 |---|---|---|---|---|
 | PHP lint | 92 file | 0 | | |
@@ -70,14 +72,11 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 
 | Mức | Phát hiện |
 |---|---|
-| High | Xác nhận thanh toán tin số tiền do client gửi |
-| Medium | Tháng hóa đơn ghi và đọc theo hai định dạng, trạng thái thanh toán hiển thị sai |
-| Medium | Chỉ số nước cũ luôn lưu 0, ảnh hưởng toàn vẹn hóa đơn |
 | Medium | CSP còn cho phép mã inline |
 | Medium | Chưa quét virus; chưa giới hạn tần suất và dung lượng upload |
-| Low | Validation CCCD, ngày sinh, giới tính chưa nhất quán |
+| Low | CCCD chỉ kiểm tra 6–20 ký tự chữ và số, chưa theo định dạng 9/12 chữ số |
 | Low | Hash MD5 cũ vẫn được chấp nhận cho tới khi tài khoản đăng nhập |
-| Limitation | Lỗi chức năng: `getResidentsByRoom()` không tồn tại (T15); dashboard cư dân dùng số ghi cứng (T42); nút gỡ quản lý không hiển thị |
+| Limitation | Dashboard cư dân dùng số ghi cứng (T42) |
 | Limitation | Chưa có MFA; chưa kiểm chứng HTTPS; file tĩnh không có security header; sau reverse proxy giới hạn đăng nhập dùng chung địa chỉ |
 
 ## 5. Giới hạn của môi trường thử nghiệm
@@ -97,8 +96,30 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 
 ## 7. Điều kiện bắt buộc trước khi công khai trên GitHub
 
-1. Sửa các lỗi toàn vẹn hóa đơn: số tiền do server tính, thống nhất định dạng tháng, chỉ số nước cũ; có test.
+1. Lỗi toàn vẹn hóa đơn đã sửa và có test (PROMPT 011, [BILLING_LOGIC.md](BILLING_LOGIC.md)); chờ review.
 2. Quét lại bí mật và dữ liệu cá nhân trên toàn bộ lịch sử. Lần quét ngày 2026-12-24 không tìm thấy bí mật cục bộ nào trong lịch sử; không cần viết lại lịch sử.
 3. Chọn giấy phép cho dự án và giữ nguyên thông báo bản quyền bên thứ ba.
 4. Tra lại advisory của thư viện.
 5. README nói rõ đây là bản demo portfolio, không dùng cho production.
+
+## 8. Sau phần sửa nghiệp vụ (PROMPT 011, 2026-12-24)
+
+| Bộ | Pass | Fail | Blocked |
+|---|---|---|---|
+| `smoke-test.ps1` | 39 | 1 (T42) | 0 |
+| `test-authentication.ps1` | 220 | 0 | |
+| `test-authorization.ps1` | 413 | 0 | |
+| `test-authorization-positive.ps1` | 81 | 0 | |
+| `test-internal-access.ps1` | 129 | 0 | |
+| `test-upload-security.ps1` | 239 | 0 | 1 |
+| `test-csrf.ps1` | 549 | 0 | |
+| `test-xss.ps1` | 53 | 0 | |
+| `test-sql-input.ps1` | 23 | 0 | |
+| `test-browser-forms.ps1` | 13 | 0 | |
+| `test-browser-security.ps1` | 78 | 0 | 1 (API địa chỉ bên ngoài) |
+| `test-billing.ps1` (mới) | 125 | 0 | |
+| `test-business-logic.ps1` (mới) | 54 | 0 | |
+
+Kết quả sau PROMPT 011B ở [BILLING_LOGIC.md](BILLING_LOGIC.md) và báo cáo nghiệm thu.
+
+Một số ca cũ dựa trên hành vi đã đổi nên được sửa: đơn giá nước theo tòa, khóa kỳ đã thu, không gán vào phòng bảo trì, số tiền do server tính.

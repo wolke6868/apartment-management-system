@@ -190,8 +190,8 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">CCCD / CMND <span>*</span></label>
-                        <input type="text" name="id_card" class="form-control" placeholder="Nhập số CCCD/CMND..." required>
+                        <label class="form-label">Số giấy tờ tùy thân <span>*</span></label>
+                        <input type="text" name="id_card" class="form-control" placeholder="Nhập số giấy tờ tùy thân..." required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Email (Login ID) <span style="font-weight: normal; color: #888; font-size: 0.85em;">(Tùy chọn)</span></label>
@@ -209,7 +209,6 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                         <select name="gender" class="form-control">
                             <option value="Nam">Nam</option>
                             <option value="Nữ">Nữ</option>
-                            <option value="Khác">Khác</option>
                         </select>
                     </div>
                 </div>
