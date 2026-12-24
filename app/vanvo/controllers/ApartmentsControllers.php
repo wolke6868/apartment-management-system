@@ -302,7 +302,17 @@ class ApartmentsControllers extends Controller {
 
             // [MỚI] LẤY DANH SÁCH XE CHI TIẾT ĐỂ HIỂN THỊ KHI CLICK
             // Gán thẳng list xe vào object hầm luôn để tí nữa dùng JS xử lý
-            $b->list_vehicles = $vehicleModel->getVehiclesByBasement($b->id);
+            $b->list_vehicles = Auth::filterVehicles($vehicleModel->getVehiclesByBasement($b->id));
+            // Chủ xe không có liên kết với tòa này: manager không được xem thông tin cá nhân
+            if (!Auth::isAdmin()) {
+                foreach ($b->list_vehicles as $v) {
+                    if (!in_array($building_id, Auth::residentBuildingIds($v->resident_id), true)) {
+                        $v->fullname = 'Cần Admin kiểm tra';
+                        $v->phone = '';
+                        $v->full_room_name = null;
+                    }
+                }
+            }
         }
 
         $data = [

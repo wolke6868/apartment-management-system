@@ -126,7 +126,8 @@ Add-Result 'T41' 'resident' 'resident dashboard renders for the session' "bill c
 $shown = [regex]::Match($r.Body, 'id="displayTotal">([\d,\.]+)').Groups[1].Value
 Add-Result 'T42' 'resident' 'total equals own DB bill (3,350,000)' "shown=$shown" $r.Status ($shown -eq '3,350,000')
 $r = Send-Http $jar '/apartments'
-Add-Result 'T43' 'resident' '/apartments denied' "Location=$($r.Location)" $r.Status ($r.Status -eq 302 -and $r.Location -eq "$Base/users/login") $r.Body
+$leaked = $r.Body -match 'Demo Tower|Demo Resident|building_id='
+Add-Result 'T43' 'resident' '/apartments denied' $(if ($leaked) { 'protected data in body' } else { "HTTP $($r.Status), no data" }) $r.Status ($r.Status -eq 403 -and -not $leaked) $r.Body
 $r = Send-Http $jar '/managers'
 $leaked = $r.Body -match 'manager\.a@example\.test'
 Add-Result 'T44' 'resident' 'admin-only /managers returns no data' $(if ($leaked) { 'manager emails in body' } else { 'no data' }) $r.Status (-not $leaked) $r.Body

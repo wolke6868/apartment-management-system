@@ -124,13 +124,13 @@ Chỉ cần khi `E:\dev\mariadb-test` chưa tồn tại:
 .\scripts\smoke-test.ps1
 ```
 
-Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 37 PASS, 3 FAIL (T15, T42: lỗi ứng dụng chưa sửa; T43: kỳ vọng cũ chờ 302, nay trả 403).
+Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42: lỗi ứng dụng chưa sửa).
 
 ```powershell
 .\scripts\test-authorization.ps1
 ```
 
-Test phân quyền, xem [AUTHORIZATION.md](AUTHORIZATION.md). Script **nạp lại seed** trước và sau khi chạy.
+Test phân quyền, xem [AUTHORIZATION.md](AUTHORIZATION.md) (gồm cả hai bộ test khác). Script này **nạp lại seed** trước và sau khi chạy.
 
 ```powershell
 .\scripts\verify-sanitization.ps1

@@ -129,6 +129,8 @@ class ResidentsControllers extends Controller {
         // Manager không được kéo cư dân của tòa khác về phạm vi của mình (kiểm tra trước khi ghi)
         $known = $this->residentModel->findResidentByPhone($phone);
         Auth::allow(!$known || Auth::residentInScope($known->id));
+        // ...và không được gắn hồ sơ mới vào tài khoản sẵn có (chưa có cơ chế xác minh)
+        Auth::allow($known || Auth::isAdmin() || !$this->userModel->findUserByPhone($phone));
 
         // BƯỚC 1: XỬ LÝ USER (LOGIN) - FIX MD5 + SALT
         $existingUser = $this->userModel->findUserByPhone($phone);
@@ -300,6 +302,9 @@ class ResidentsControllers extends Controller {
                     // Cư dân thuộc tòa ngoài phạm vi: bỏ qua, không ghi gì
                     $known = $this->residentModel->findResidentByPhone($raw_phone);
                     if ($known && !Auth::residentInScope($known->id)) { $countSkipped++; continue; }
+                    // Manager không được gắn hồ sơ mới vào tài khoản sẵn có (theo SĐT hoặc email)
+                    if (!$known && !Auth::isAdmin() && ($this->userModel->findUserByPhone($raw_phone)
+                            || (!empty($email) && $this->userModel->findUserByEmail($email)))) { $countSkipped++; continue; }
 
                     // --- A. TẠO USER (MD5 + SALT) ---
                     $user_id = null;
@@ -350,7 +355,7 @@ class ResidentsControllers extends Controller {
                     }
                 }
                 fclose($handle);
-                $note = $countSkipped ? " Bỏ qua $countSkipped dòng ngoài phạm vi quản lý." : '';
+                $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi hoặc đã có tài khoản)." : '';
                 flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
 
             } catch (Exception $e) {

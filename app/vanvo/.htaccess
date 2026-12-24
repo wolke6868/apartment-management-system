@@ -1,0 +1,3 @@
+# Internal code: never served over HTTP. PHP include/require is not affected.
+# Needs Apache 2.4 with AllowOverride AuthConfig (or All) for the application directory.
+Require all denied

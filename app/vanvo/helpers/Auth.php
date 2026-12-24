@@ -112,8 +112,19 @@ class Auth {
         return $row;
     }
 
-    /** All buildings a resident is related to (link table, own column, rented apartments). */
+    /*
+     * Resident relations are stored in three places that can disagree. Only resident_building is maintained
+     * by the application, so only it GRANTS access. The other two can only NARROW what a manager may change.
+     */
+
+    /** Buildings that grant access to the resident. */
     public static function residentBuildingIds($residentId) {
+        return self::column('SELECT DISTINCT building_id AS v FROM resident_building WHERE resident_id = :id',
+            [':id' => $residentId]);
+    }
+
+    /** Every building any record ties the resident to (including stale or conflicting ones). */
+    private static function residentAllBuildingIds($residentId) {
         return self::column(
             'SELECT building_id AS v FROM resident_building WHERE resident_id = :a
              UNION SELECT building_id FROM residents WHERE id = :b AND building_id IS NOT NULL
@@ -126,7 +137,7 @@ class Auth {
             || count(array_intersect(self::residentBuildingIds($residentId), self::managedBuildingIds())) > 0;
     }
 
-    /** Read access: the manager is assigned to at least one of the resident's buildings. */
+    /** Read access: the manager is assigned to at least one of the resident's linked buildings. */
     public static function requireResident($id) {
         $row = self::find('SELECT * FROM residents WHERE id = :id', $id);
         self::allow(self::residentInScope($row->id));
@@ -135,17 +146,17 @@ class Auth {
 
     /**
      * Changing or deleting the shared resident record affects every building of that resident,
-     * so a manager needs all of them (and at least one).
+     * so a manager needs a linked building and no record pointing outside the assigned buildings.
      */
     public static function requireResidentControl($id) {
         $row = self::requireResident($id);
         if (!self::isAdmin()) {
-            self::allow(!array_diff(self::residentBuildingIds($row->id), self::managedBuildingIds()));
+            self::allow(!array_diff(self::residentAllBuildingIds($row->id), self::managedBuildingIds()));
         }
         return $row;
     }
 
-    /** The resident and the building of an operation must belong together (all roles). */
+    /** The resident must already be linked to the building of the operation (all roles). */
     public static function requireResidentInBuilding($residentId, $buildingId) {
         $row = self::find('SELECT * FROM residents WHERE id = :id', $residentId);
         self::allow(in_array((int)$buildingId, self::residentBuildingIds($row->id), true));
@@ -155,7 +166,8 @@ class Auth {
     /** Drops vehicles parked in buildings outside the current scope. */
     public static function filterVehicles(array $vehicles) {
         return array_values(array_filter($vehicles, function ($v) {
-            return self::canAccessBuilding($v->building_id);
+            return self::canAccessBuilding($v->building_id)
+                && (!isset($v->basement_building_id) || self::canAccessBuilding($v->basement_building_id));
         }));
     }
 

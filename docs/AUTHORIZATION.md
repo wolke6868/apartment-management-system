@@ -64,13 +64,13 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `residents/index?building_id=` | ✘ | ✘ | S | ✔ | đọc | Tòa |
 | `residents/add`, `import_view` | ✘ | ✘ | S | ✔ | ghi | Tòa |
 | `residents/download_sample` | ✘ | ✘ | ✔ | ✔ | đọc | File mẫu |
-| `residents/import` | ✘ | ✘ | S | ✔ | import | Manager bắt buộc có tòa hoặc phòng đích; dòng trùng cư dân ngoài phạm vi bị bỏ qua |
+| `residents/import` | ✘ | ✘ | S | ✔ | import | Manager bắt buộc có tòa hoặc phòng đích; bỏ qua dòng là cư dân ngoài phạm vi hoặc trùng tài khoản sẵn có |
 | `residents/assign/{apt}`, `assign_direct` | ✘ | ✘ | S | ✔ | ghi | Căn hộ; cư dân phải thuộc tòa của căn hộ (cả admin) |
 | `residents/detail/{apt}` | ✘ | ✘ | S | ✔ | đọc | Căn hộ; chỉ hiện xe trong phạm vi |
 | `residents/confirm_payment`, `save_management` | ✘ | ✘ | S | ✔ | ghi | `room_id` |
 | `residents/save_utility` | ✘ | ✘ | S | ✔ | ghi | `room_id`; đơn giá nước chỉ admin đổi được |
 | `residents/save_services` | ✘ | ✘ | S | ✔ | ghi | Căn hộ và mọi dịch vụ phải cùng tòa |
-| `residents/edit/{resident}`, `delete/{resident}` | ✘ | ✘ | S* | ✔ | ghi, xóa | Manager phải quản lý **tất cả** tòa của cư dân |
+| `residents/edit/{resident}`, `delete/{resident}` | ✘ | ✘ | S* | ✔ | ghi, xóa | Manager phải quản lý **tất cả** tòa mà bất kỳ bản ghi nào gắn với cư dân |
 | `residents/unassign/{resident}` | ✘ | ✘ | S | ✔ | ghi | Mọi phòng đang đứng tên cư dân phải trong phạm vi |
 | `residents/add_vehicle` | ✘ | ✘ | S | ✔ | ghi | Hầm → tòa; cư dân và `building_id` phải khớp |
 | `residents/delete_vehicle/{id}` | ✘ | ✘ | S | ✔ | xóa (GET) | Tòa của xe và của hầm |
@@ -78,7 +78,23 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `services/index?building_id=`, `add` | ✘ | ✘ | S | ✔ | đọc, ghi | Tòa |
 | `services/update`, `delete/{id}` | ✘ | ✘ | S | ✔ | ghi, xóa | Tòa của dịch vụ; không chuyển dịch vụ sang tòa khác |
 
-Cư dân "thuộc" một tòa khi có liên kết trong `resident_building`, hoặc `residents.building_id`, hoặc đứng tên căn hộ của tòa đó.
+### Cư dân và tòa nhà
+
+Quan hệ được lưu ở ba nơi và có thể lệch nhau. Ứng dụng chỉ duy trì `resident_building`, nên:
+
+- **Cấp quyền:** chỉ `resident_building`. Đọc cư dân cần ít nhất một tòa liên kết thuộc phạm vi.
+- **Siết quyền:** sửa, xóa còn xét cả `residents.building_id` và `apartments.resident_id`. Có bản ghi trỏ ra ngoài phạm vi thì từ chối.
+- **Gỡ phòng:** cần liên kết hợp lệ và mọi phòng đang đứng tên đều thuộc phạm vi.
+- **Gán phòng (mọi vai trò, kể cả admin):** cư dân phải liên kết với tòa của phòng trước.
+- Không có liên kết nào thì chỉ admin thao tác được. Dòng liên kết trùng lặp không mở rộng quyền.
+- Xe: cả tòa của xe và tòa của hầm phải trong phạm vi.
+- Trang tầng hầm: manager không thấy tên, SĐT, phòng của chủ xe không có liên kết với tòa đó.
+
+Để thêm cư dân đã có vào tòa thứ hai, admin dùng chức năng **thêm cư dân** tại tòa đó với đúng số điện thoại. Hệ thống tạo liên kết, không tạo hồ sơ mới và không cập nhật hồ sơ cũ.
+
+### Liên kết tài khoản
+
+Chưa có bước xác minh danh tính, nên manager không được tạo hồ sơ cư dân mới gắn với tài khoản đã tồn tại (theo số điện thoại; khi import thì cả email). Trường hợp này cần admin. Admin vẫn liên kết được như trước.
 
 ### URL tương thích
 
@@ -110,32 +126,71 @@ Các hàm khác: `requireLogin`, `requireBuilding`, `requireBasement`, `requireV
 6. Chưa xác định được quyền thì từ chối và ghi vào mục 7.
 7. Thêm trường hợp được phép và bị từ chối vào `scripts/test-authorization.ps1`.
 
-## 6. Chạy test
+## 6. File PHP nội bộ
+
+Toàn bộ `app/vanvo/` bị chặn truy cập HTTP bằng `app/vanvo/.htaccess` (`Require all denied`); `require`/`include` của PHP không bị ảnh hưởng. `app/.htaccess` chặn thêm các file `.ht*`.
+
+Yêu cầu cấu hình Apache 2.4:
+
+- `mod_authz_core`, `mod_rewrite`.
+- `AllowOverride All` (tối thiểu `AuthConfig` cho phần chặn) trên thư mục `app`. Nếu `AllowOverride None`, `.htaccess` bị **bỏ qua mà không báo lỗi**.
+- Web server khác Apache (nginx, PHP built-in server) không đọc `.htaccess`, phải cấu hình chặn riêng.
+
+Sau khi cài trên máy mới, chạy `test-internal-access.ps1`.
+
+## 7. Chạy test
 
 ```powershell
 .\scripts\start-db.ps1
 .\scripts\start-web.ps1
-.\scripts\test-authorization.ps1
+.\scripts\test-authorization.ps1             # bị từ chối đúng cách
+.\scripts\test-authorization-positive.ps1    # thao tác hợp lệ, phạm vi cư dân, liên kết tài khoản
+.\scripts\test-internal-access.ps1           # truy cập trực tiếp file nội bộ
 ```
 
-Chỉ chạy với `apartment_test` trên instance test. Script **nạp lại seed** trước và sau khi chạy, tạo thêm dữ liệu giả cho các trường hợp biên (manager chưa được gán, manager nhiều tòa, cư dân thuộc hai tòa). Request bị từ chối chỉ đạt khi status đúng, body không có dữ liệu và checksum mọi bảng không đổi. Kết quả ở `.runtime\logs\authz-results.csv`.
+Chỉ chạy với instance test.
 
-`smoke-test.ps1` còn một kỳ vọng cũ khác với thiết kế hiện tại: T43 chờ 302 khi resident mở `/apartments`, nay là 403.
+| Script | Dữ liệu |
+|---|---|
+| `test-authorization.ps1` | **Nạp lại seed** trước và sau khi chạy |
+| `test-authorization-positive.ps1` | Không reset; tạo fixture riêng (`ZZFX`, SĐT `0999…`), chỉ xóa fixture, đối chiếu checksum cuối |
+| `test-internal-access.ps1` | Chỉ đọc |
 
-## 7. Giới hạn và vấn đề chưa giải quyết
+Kết quả ngày 2026-12-24:
 
-### Đã chọn mặc định từ chối, cần quyết định nghiệp vụ
+| Bộ test | Kết quả |
+|---|---|
+| `test-authorization.ps1` | 398/398 |
+| `test-authorization-positive.ps1` | 80/80 (admin 21, manager 24, phạm vi cư dân 28, liên kết tài khoản 5, dọn dữ liệu 2) |
+| `test-internal-access.ps1` | 107/107 |
+| `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
-- **Đơn giá nước:** ứng dụng cập nhật mọi dòng `utility_prices` (ảnh hưởng mọi tòa) nên chỉ admin được đổi. Manager vẫn lưu được chỉ số nước.
-- **Cư dân thuộc nhiều tòa:** manager chỉ quản lý một phần thì xem được nhưng không sửa, xóa hồ sơ.
-- **Cư dân đã có ở tòa khác (theo SĐT):** manager không tự thêm vào tòa của mình; cần admin.
-- **Cư dân chưa gắn tòa nào:** chỉ admin thao tác được.
+## 8. Quyết định đã phê duyệt (Lead Agent, PROMPT 006B)
 
-### Ngoài phạm vi lần sửa này
+1. Người đã đăng nhập nhưng thiếu quyền nhận 403.
+2. Đơn giá nước toàn hệ thống chỉ admin sửa; manager chỉ đọc. Đơn giá theo từng tòa để P1.
+3. Manager chỉ sửa, xóa cư dân khi quản lý tất cả tòa liên quan.
+4. Manager không tự thêm hoặc chuyển cư dân từ tòa ngoài phạm vi.
+5. Admin chỉ gán phòng khi cư dân đã có quan hệ với tòa.
+6. Quản lý Managers chỉ tác động tài khoản role `manager`.
+7. Route không tồn tại trả 404.
+8. Trang chủ không hiển thị thông tin database.
+
+## 9. Giới hạn chưa xử lý
+
+Bảo mật:
 
 - CSRF chưa đầy đủ; `delete_vehicle` và đồng bộ hầm vẫn ghi dữ liệu bằng GET.
 - Chưa sửa XSS, kiểm tra file upload, đăng nhập (đổi session ID, thông báo lỗi) và lưu mật khẩu.
-- Thêm cư dân hoặc import có thể liên kết hồ sơ mới với tài khoản sẵn có trùng SĐT/email. Cần xử lý trước khi dashboard cư dân đọc dữ liệu thật.
+- Chưa có quy trình xác minh danh tính khi liên kết tài khoản cư dân; admin vẫn liên kết theo SĐT/email, kể cả với tài khoản admin hoặc manager.
 - `confirm_payment` vẫn nhận số tiền và tháng từ client.
-- File PHP trong `app/vanvo/` vẫn gọi trực tiếp được qua web server vì không qua router; nên chặn ở cấu hình web server.
-- Một số redirect cũ dùng `HTTP_REFERER` mà không kiểm tra có giá trị hay không.
+- Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).
+- Một số redirect dùng `HTTP_REFERER` mà không kiểm tra.
+
+Lỗi nghiệp vụ đã thấy, không sửa trong nhiệm vụ này:
+
+- `apartments/dashboard` lỗi fatal; dashboard cư dân dùng dữ liệu ghi cứng.
+- Trang chi tiết phòng tìm hóa đơn theo tháng dạng `m-Y` trong khi dữ liệu lưu `Y-m` (đọc mã).
+- Lưu chỉ số nước ghi `water_old = 0` (đọc mã).
+- Đăng ký biển số trùng vẫn báo thành công (đọc mã).
+- Thêm cư dân thất bại giữa chừng có thể để lại tài khoản không có hồ sơ; manager thử lại sẽ bị từ chối (đọc mã).

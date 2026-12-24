@@ -12,6 +12,7 @@ class VehicleModels extends Database {
     // Dùng "AS" để đổi tên 'fee_...' thành 'price_...' cho khớp với Controller
     $this->db->query("SELECT vehicles.*, 
                              basements.name as basement_name,
+                             basements.building_id as basement_building_id,
                              basements.fee_motorbike as price_motorbike, 
                              basements.fee_car as price_car 
                       FROM vehicles 
