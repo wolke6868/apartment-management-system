@@ -49,7 +49,7 @@ try {
 
     $r = Send-Http $res.jar '/dashboard'
     Test-NoSecret 'resident dashboard' $r.Body
-    Check 'resident dashboard : shows "payment not configured"' ($r.Body -match 'qrModal' -and $r.Body -match '<p style="color: #666; margin: 15px 0;">')
+    Check 'resident dashboard : states there is no online payment, offers none' ($r.Body -match '<p class="note">' -and $r.Body -notmatch 'qrModal|btn-pay|vietqr')
     foreach ($u in @(@{ n = 'admin'; j = $admin.jar }, @{ n = 'manager'; j = $mgr.jar })) {
         $r = Send-Http $u.j '/residents/detail/1'
         Test-NoSecret "$($u.n) room detail" $r.Body

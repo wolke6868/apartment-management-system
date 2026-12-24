@@ -341,6 +341,8 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     $s3 = Login 'resident2@example.test' (Get-DemoPassword 'resident2')
     Add-Result $g 'session is valid before the account is deleted' (Test-LoggedIn $s3.Who)
     Sql 'UPDATE residents SET user_id=NULL WHERE user_id=5'
+    # an account that owns a bill cannot be deleted at all; release it to test the session rule
+    Sql 'UPDATE bills SET billed_user_id=NULL WHERE billed_user_id=5'
     Sql 'DELETE FROM users WHERE id=5'
     Add-Result $g 'session of a deleted account is rejected' (-not (Test-LoggedIn $s3.Who))
 
@@ -578,7 +580,8 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Add-Result $g '4 + 5. resident logs in and must change the password' ($s.To -eq '/users/change_password' -and (Send-Http $s.Who '/dashboard').Location -eq "$Base/users/change_password")
     $null = Send-Http $s.Who '/users/change_password' @{ current_password = $t2; new_password = $NewPass; confirm_password = $NewPass }
     $dash = Send-Http $s.Who '/dashboard'
-    Add-Result $g '6. resident uses the dashboard and the own profile' ($dash.Status -eq 200 -and $dash.Body -match 'bill-card' -and (Send-Http $s.Who '/users/profile').Body -match 'onboard@example.test')
+    # not yet in an apartment: own details and an empty state, no bill card
+    Add-Result $g '6. resident uses the dashboard and the own profile' ($dash.Status -eq 200 -and $dash.Body -match 'id="resident-info"' -and $dash.Body -notmatch 'class="bill-card"' -and (Send-Http $s.Who '/users/profile').Body -match 'onboard@example.test')
     Add-Result $g 'the used temporary password no longer works' (-not (Login 'onboard@example.test' $t2).Ok)
     $s.Who.Token = Get-Token (Send-Http $s.Who '/users/profile').Body
     $out = Send-Http $s.Who '/users/logout' @{}

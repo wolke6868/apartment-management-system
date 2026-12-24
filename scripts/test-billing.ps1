@@ -206,7 +206,8 @@ try {
     $before = Get-Sum
     $null = Confirm-Pay $admin 2 '1' $prev
     Check 'earlier' 'wrong amount -> nothing recorded' ((Get-Sum) -eq $before)
-    Sql 'DELETE FROM residents WHERE id=2'
+    # The resident leaves. (The profile itself can no longer be deleted: it owns issued bills.)
+    Sql "UPDATE apartments SET resident_id=NULL, status='available' WHERE id=2"
     $null = Confirm-Pay $mgr 2 4418800 $prev
     Check 'earlier' 'issued bill of last month is collected, even after the resident left' ((Bill 2 $prev) -eq '1|4418800|paid') (Bill 2 $prev)
     Check 'earlier' 'the current bill is untouched by it' ((Bill 2) -eq "1|$Total2|paid")

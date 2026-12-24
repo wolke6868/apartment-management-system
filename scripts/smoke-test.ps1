@@ -119,13 +119,16 @@ foreach ($m in @(@{ n = '2'; mail = 'manager.a@example.test'; own = 'A'; other =
     Test-Logout "${p}9" $role $jar
 }
 
-# --- resident (resident2: DB bill this month = 3,350,000 unpaid)
+# --- resident (resident2 owns one unpaid issued bill: last month, room 102 = 3,000,000 rent + 108,800 water
+#     + 1,000,000 car + 100,000 service + 210,000 management = 4,418,800. This month's 3,350,000 row of the
+#     same room is a legacy bill without a recorded owner and must not be shown to anybody as a resident.)
 $jar = Test-Login 'T40' 'resident' 'resident2@example.test'
 $r = Send-Http $jar '/dashboard'
 $ok = $r.Status -eq 200 -and $r.Body -match 'class="bill-card"' -and $r.Body -match 'Demo Resident Two|default_user'
 Add-Result 'T41' 'resident' 'resident dashboard renders for the session' "bill card=$ok" $r.Status $ok $r.Body
-$shown = [regex]::Match($r.Body, 'id="displayTotal">([\d,\.]+)').Groups[1].Value
-Add-Result 'T42' 'resident' 'total equals own DB bill (3,350,000)' "shown=$shown" $r.Status ($shown -eq '3,350,000')
+$shown = [regex]::Match($r.Body, 'id="outstandingTotal">([\d,\.]+)').Groups[1].Value
+$ok = $shown -eq '4,418,800' -and $r.Body -notmatch '3,350,000'
+Add-Result 'T42' 'resident' 'unpaid total equals own DB bill (4,418,800), ownerless bill hidden' "shown=$shown" $r.Status $ok
 $r = Send-Http $jar '/apartments'
 $leaked = $r.Body -match 'Demo Tower|Demo Resident|building_id='
 Add-Result 'T43' 'resident' '/apartments denied' $(if ($leaked) { 'protected data in body' } else { "HTTP $($r.Status), no data" }) $r.Status ($r.Status -eq 403 -and -not $leaked) $r.Body
