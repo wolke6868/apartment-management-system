@@ -65,6 +65,7 @@ try {
         Add-Result "resident CSV form imports from $page" ((Val "SELECT COUNT(*) FROM residents WHERE phone='0000000934'") -eq '1')
     }
 
+    Test-BrowserClean
     $outside = @($script:answered | Where-Object { $_ -notlike 'http://127.0.0.1*' -and $_ -notlike 'data:*' })
     Add-Result 'no response was received from any other host' ($outside.Count -eq 0) "blocked requests: $($script:blocked)"
 }
