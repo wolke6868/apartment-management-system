@@ -17,6 +17,7 @@ class App {
                          'edit', 'delete', 'unassign', 'add_vehicle', 'delete_vehicle', 'get_vehicles_json',
                          'reset_account', 'link_building'],
         'services'   => ['index', 'add', 'update', 'delete'],
+        'media'      => ['avatar', 'building'],
     ];
 
     /** URLs that existing redirects already use. */

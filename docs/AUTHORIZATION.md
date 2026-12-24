@@ -67,7 +67,9 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `residents/index?building_id=` | ✘ | ✘ | S | ✔ | đọc | Tòa |
 | `residents/add`, `import_view` | ✘ | ✘ | S | ✔ | ghi | Tòa |
 | `residents/download_sample` | ✘ | ✘ | ✔ | ✔ | đọc | File mẫu |
-| `residents/import` | ✘ | ✘ | S | ✔ | import | Manager bắt buộc có tòa hoặc phòng đích; bỏ qua dòng là cư dân ngoài phạm vi hoặc trùng tài khoản sẵn có |
+| `media/avatar/{user}` | ✘ | chủ sở hữu | chủ sở hữu | ✔ | đọc | Xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md) |
+| `media/building/{building}` | ✘ | S (hồ sơ của mình) | S | ✔ | đọc | Cư dân: tòa trong `resident_building` |
+| `residents/import` | ✘ | ✘ | S | ✔ | import | POST + CSRF; Manager bắt buộc có tòa hoặc phòng đích; bỏ qua dòng là cư dân ngoài phạm vi hoặc trùng tài khoản sẵn có |
 | `residents/assign/{apt}`, `assign_direct` | ✘ | ✘ | S | ✔ | ghi | Căn hộ; cư dân phải thuộc tòa của căn hộ (cả admin) |
 | `residents/detail/{apt}` | ✘ | ✘ | S | ✔ | đọc | Căn hộ; chỉ hiện xe trong phạm vi |
 | `residents/confirm_payment`, `save_management` | ✘ | ✘ | S | ✔ | ghi | `room_id` |
@@ -167,7 +169,8 @@ Kết quả ngày 2026-12-24 (sau phần xác thực):
 |---|---|
 | `test-authorization.ps1` | 412/412 (398 ca cũ và 14 ca cho ba route mới) |
 | `test-authorization-positive.ps1` | 81/81 |
-| `test-internal-access.ps1` | 115/115 |
+| `test-internal-access.ps1` | 120/120 |
+| `test-upload-security.ps1` | 181/181 |
 | `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
 ## 8. Quyết định đã phê duyệt (Lead Agent, PROMPT 006B)
@@ -186,7 +189,7 @@ Kết quả ngày 2026-12-24 (sau phần xác thực):
 Bảo mật:
 
 - CSRF chưa đầy đủ; `delete_vehicle` và đồng bộ hầm vẫn ghi dữ liệu bằng GET.
-- Chưa sửa XSS và kiểm tra file upload. Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
+- Chưa sửa XSS. Upload file: xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
 - Chưa có quy trình xác minh danh tính khi liên kết hồ sơ cư dân.
 - `confirm_payment` vẫn nhận số tiền và tháng từ client.
 - Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).

@@ -283,6 +283,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                     </p>
 
                     <form action="<?php echo URLROOT; ?>/residents/import" method="post" enctype="multipart/form-data" style="max-width: 400px; margin: 0 auto;">
+                        <?php Csrf::field(); ?>
                         <input type="hidden" name="return_room" value="<?php echo $data['apartment']->id; ?>">
                         
                         <div style="border: 2px dashed #5d7580; padding: 30px; border-radius: 12px; background: #fff5f0; cursor: pointer;" onclick="document.getElementById('fileUpload').click()">

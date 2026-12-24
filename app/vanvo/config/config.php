@@ -35,6 +35,12 @@ define('SESSION_IDLE_TIMEOUT', 30 * 60);
 define('SESSION_ABSOLUTE_TIMEOUT', 12 * 60 * 60);
 define('TEMP_PASSWORD_HOURS', 72);
 
+// Uploaded images are stored outside the web root (see docs/UPLOAD_SECURITY.md).
+// .local/media.ini may name another absolute directory; the default is .local/media in the project.
+$localMedia = is_file(dirname(__DIR__, 3) . '/.local/media.ini') ? parse_ini_file(dirname(__DIR__, 3) . '/.local/media.ini') : [];
+define('MEDIA_ROOT', !empty($localMedia['root']) ? $localMedia['root'] : dirname(__DIR__, 3) . '/.local/media');
+unset($localMedia);
+
 // App Root (Đường dẫn thư mục vanvo)
 define('APPROOT', dirname(dirname(__FILE__)));
 

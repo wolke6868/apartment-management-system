@@ -80,45 +80,46 @@ class UsersControllers extends Controller {
         $user = $this->userModel->getUserById($user_id);
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $fullname = trim($_POST['fullname']);
-            $phone = trim($_POST['phone']);
-            $avatarPath = null;
+            Csrf::validate();
+            $fullname = trim($this->post('fullname'));
+            $phone = trim($this->post('phone'));
 
             if ($this->userModel->identifierTaken($phone, '', $user_id)) {
                 flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
                 $this->redirect('/users/profile');
             }
 
-            if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === 0) {
-                $allowed = ['jpg', 'jpeg', 'png', 'gif'];
-                $filename = $_FILES['avatar']['name'];
-                $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-                if (in_array($ext, $allowed)) {
-                    $newFilename = 'avatar_' . $user_id . '_' . time() . '.' . $ext;
-                    $uploadDir = 'public/images/avatars/';
-                    if (!file_exists($uploadDir)) mkdir($uploadDir, 0777, true);
-                    if (move_uploaded_file($_FILES['avatar']['tmp_name'], $uploadDir . $newFilename)) {
-                        $avatarPath = $newFilename;
-                        $_SESSION['user_avatar'] = $newFilename; 
-                    }
-                }
-            }
-
             try {
-                $saved = $this->userModel->updateProfile($user_id, $fullname, $phone, $avatarPath);
-            } catch (PDOException $e) {
-                if (!Database::isDuplicate($e)) throw $e;
-                flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
+                $newAvatar = UploadHelper::storeImage('avatar', 'avatars'); // always the current account
+            } catch (UploadException $e) {
+                flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
                 $this->redirect('/users/profile');
             }
-            if ($saved) {
-                $_SESSION['user_name'] = $fullname;
-                flash('msg_flash', 'Cập nhật hồ sơ thành công!', 'success');
+
+            $media = $this->model('Media');
+            try {
+                $oldAvatar = Database::transaction(function () use ($media, $user_id, $fullname, $phone, $newAvatar) {
+                    $old = $media->lockAvatar($user_id);
+                    $this->userModel->updateProfile($user_id, $fullname, $phone, $newAvatar);
+                    return $old;
+                });
+            } catch (Throwable $e) {
+                $this->removeMedia('avatars', $newAvatar);
+                if (!($e instanceof PDOException) || !Database::isDuplicate($e)) {
+                    error_log('Profile not updated, SQLSTATE ' . $e->getCode());
+                    flash('msg_flash', 'Lỗi: không cập nhật được hồ sơ.', 'error');
+                } else {
+                    flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
+                }
                 $this->redirect('/users/profile');
-            } else {
-                flash('msg_flash', 'Có lỗi xảy ra', 'error');
             }
+            if ($newAvatar !== null) {
+                $_SESSION['user_avatar'] = $newAvatar;
+                $this->removeMedia('avatars', $oldAvatar);
+            }
+            $_SESSION['user_name'] = $fullname;
+            flash('msg_flash', 'Cập nhật hồ sơ thành công!', 'success');
+            $this->redirect('/users/profile');
         }
 
         $data = ['user' => $user];

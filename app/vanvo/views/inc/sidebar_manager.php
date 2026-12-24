@@ -25,7 +25,7 @@
 
 <div class="sidebar">
     <div class="avatar-container">
-        <img src="<?php echo URLROOT . '/public/images/avatars/' . ($_SESSION['user_avatar'] ?? 'default_user.png'); ?>" 
+        <img src="<?php echo MediaStorage::avatarUrl($_SESSION['user_id'] ?? 0, $_SESSION['user_avatar'] ?? null); ?>" 
              onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
     </div>
 

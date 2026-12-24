@@ -67,26 +67,12 @@ class BuildingsControllers extends Controller {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
 
-            // 1. XỬ LÝ UPLOAD ẢNH
-            $imagePath = '';
-            
-            // Kiểm tra xem có file được upload không và không có lỗi
-            if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
-                $uploadDir = 'public/uploads/buildings/';
-                
-                // Tạo thư mục nếu chưa có
-                if (!file_exists($uploadDir)) {
-                    mkdir($uploadDir, 0777, true);
-                }
-
-                // Tạo tên file ngẫu nhiên để tránh trùng: building_ID_time.jpg
-                $fileName = 'building_' . $id . '_' . time() . '.' . pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
-                $targetFile = $uploadDir . $fileName;
-
-                // Di chuyển file
-                if (move_uploaded_file($_FILES['image']['tmp_name'], $targetFile)) {
-                    $imagePath = $fileName; // Lưu tên file vào DB
-                }
+            // 1. XỬ LÝ UPLOAD ẢNH (kiểm tra và mã hóa lại trước khi đụng tới database)
+            try {
+                $newImage = UploadHelper::storeImage('image', 'buildings');
+            } catch (UploadException $e) {
+                flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
+                $this->redirect('/buildings/edit/' . $id);
             }
 
             // 2. CHUẨN BỊ DỮ LIỆU
@@ -97,16 +83,26 @@ class BuildingsControllers extends Controller {
                 'address' => trim($_POST['address']),
                 'total_floors' => (int)$_POST['total_floors'],
                 'total_basements' => (int)$_POST['total_basements'],
-                'image' => $imagePath // Truyền ảnh mới (hoặc rỗng)
+                'image' => (string)$newImage // Truyền ảnh mới (hoặc rỗng)
             ];
 
-            if ($this->buildingModel->updateBuilding($data)) {
-                flash('msg_flash', 'Cập nhật tòa nhà thành công!', 'success');
-                header('location: ' . URLROOT . '/buildings');
-                exit;
-            } else {
-                flash('msg_flash', 'Đã có lỗi xảy ra', 'error');
+            $media = $this->model('Media');
+            try {
+                $oldImage = Database::transaction(function () use ($media, $id, $data) {
+                    $old = $media->lockBuildingImage($id);
+                    $this->buildingModel->updateBuilding($data);
+                    return $old;
+                });
+            } catch (Throwable $e) {
+                $this->removeMedia('buildings', $newImage);
+                error_log('Building not updated, SQLSTATE ' . $e->getCode());
+                flash('msg_flash', 'Lỗi: không cập nhật được tòa nhà. Chưa thay đổi gì.', 'error');
+                $this->redirect('/buildings/edit/' . $id);
             }
+            // Ảnh cũ chỉ được xóa sau khi ảnh mới đã lưu vào database
+            if ($newImage !== null) $this->removeMedia('buildings', $oldImage);
+            flash('msg_flash', 'Cập nhật tòa nhà thành công!', 'success');
+            $this->redirect('/buildings');
         }
 
         // --- GET REQUEST ---
@@ -117,11 +113,13 @@ class BuildingsControllers extends Controller {
     }
     // 3. XÓA TÒA NHÀ
     public function delete($id) {
-        $id = (int)Auth::requireBuilding($id)->id;
+        $building = Auth::requireBuilding($id);
+        $id = (int)$building->id;
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             // Thực hiện xóa
             if ($this->buildingModel->deleteBuilding($id)) {
+                $this->removeMedia('buildings', $building->image);
                 flash('msg_flash', 'Đã xóa tòa nhà thành công!', 'success');
             } else {
                 flash('msg_flash', 'Không thể xóa tòa nhà này', 'error');

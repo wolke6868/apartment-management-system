@@ -33,13 +33,14 @@ class Auth {
 
         $id = self::id($_SESSION['user_id'] ?? null);
         if ($id !== null) {
-            $row = self::one('SELECT id, role, auth_version, reset_required, must_change_password,
+            $row = self::one('SELECT id, role, avatar, auth_version, reset_required, must_change_password,
                                      (temp_password_expires_at IS NOT NULL AND temp_password_expires_at <= NOW()) AS temp_expired
                               FROM users WHERE id = :id', [':id' => $id]);
             if ($row && in_array($row->role, [self::ADMIN, self::MANAGER, self::RESIDENT], true)
                 && (int)$row->auth_version === (int)($_SESSION['auth_version'] ?? 0)
                 && !$row->reset_required && !($row->must_change_password && $row->temp_expired)) {
                 $_SESSION['role'] = $row->role; // views still read the session
+                $_SESSION['user_avatar'] = $row->avatar;
                 return self::$user = $row;
             }
         }

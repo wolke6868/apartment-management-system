@@ -179,7 +179,7 @@
                     <div class="building-card">
                         <div class="card-img">
                             <?php 
-                                $b_img = !empty($b->image) ? URLROOT . '/public/uploads/buildings/' . $b->image : 'https://img.freepik.com/free-photo/modern-residential-district-with-green-roof-balcony-generated-by-ai_188544-10276.jpg';
+                                $b_img = MediaStorage::buildingUrl($b->id, $b->image);
                             ?>
                             <img src="<?php echo $b_img; ?>" alt="<?php echo $b->name; ?>">
                         </div>

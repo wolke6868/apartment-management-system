@@ -56,7 +56,7 @@
             <div class="building-card">
                 <?php 
     // Kiểm tra nếu có ảnh trong DB thì dùng, không thì dùng ảnh mặc định
-    $imgSrc = !empty($b->image) ? URLROOT . '/public/uploads/buildings/' . $b->image : 'https://picsum.photos/seed/'.$b->id.'/400/250';
+    $imgSrc = MediaStorage::buildingUrl($b->id, $b->image);
 ?>
 <img src="<?php echo $imgSrc; ?>" class="card-img-top" alt="Ảnh tòa nhà">
                 <div class="card-body">

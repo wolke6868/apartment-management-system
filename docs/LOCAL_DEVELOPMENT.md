@@ -157,6 +157,14 @@ Test xác thực và phiên, xem [AUTHENTICATION.md](AUTHENTICATION.md). Cũng *
 
 Kiểm tra không còn thông tin ngân hàng, mật khẩu hay hash trên giao diện, tài khoản mới có mật khẩu tạm riêng, và lỗi cấu hình không lộ thông tin. Script tạo hai tài khoản tạm rồi **nạp lại seed**, và đổi tạm `.local\app-db.ini` rồi khôi phục.
 
+```powershell
+.\scripts\test-upload-security.ps1
+```
+
+Test upload, ảnh riêng tư và CSV, xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Cũng **nạp lại seed**.
+
+Ảnh upload được lưu ở `.local\media\` (đổi bằng `.local\media.ini`, mẫu `config\media.ini.example`). Sao lưu thư mục này cùng với database. PHP cần extension `fileinfo`, `gd`, `exif`.
+
 Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\check-orphan-accounts.php`. Quy trình xử lý và cấp tài khoản cư dân: [AUTHENTICATION.md](AUTHENTICATION.md).
 
 ## 9. Log
@@ -184,5 +192,5 @@ Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION
 - PHP dùng `php.ini` của XAMPP, với log, session, thư mục tạm chuyển vào `.runtime\` và `allow_url_fopen=Off`.
 - Apache test chỉ nạp các module cần cho ứng dụng, có thể ít hơn Apache XAMPP.
 - Chưa test trên trình duyệt, nên chưa kiểm chứng giao diện và JavaScript.
-- Chưa test upload file. Thêm/sửa/xóa mới được test ở mức phân quyền, chưa test đầy đủ nghiệp vụ.
+- Upload file được test qua HTTP, chưa test trên trình duyệt. Thêm/sửa/xóa mới được test ở mức phân quyền, chưa test đầy đủ nghiệp vụ.
 - Server không tự chạy lại sau khi khởi động lại máy.

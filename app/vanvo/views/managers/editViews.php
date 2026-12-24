@@ -50,16 +50,14 @@
                 
                 <div style="text-align: center;">
                     <?php 
-                        $avatarPath = URLROOT . '/images/avatars/' . ($data['manager']->avatar ?? 'default_user.png');
-                        // Nếu chưa có ảnh riêng, dùng ảnh mặc định hệ thống
-                        if(empty($data['manager']->avatar) || $data['manager']->avatar === 'default_user.png') $avatarPath = URLROOT . '/public/images/avatars/default_user.png';
+                        $avatarPath = MediaStorage::avatarUrl($data['manager']->id, $data['manager']->avatar);
                     ?>
                     <img src="<?php echo $avatarPath; ?>" alt="Avatar" class="avatar-preview" id="previewImg">
                     <br>
                     <label for="avatarInp" style="cursor: pointer; color: #007bff; font-weight: bold;">
                         <i class="fas fa-camera"></i> Đổi ảnh đại diện
                     </label>
-                    <input type="file" name="avatar" id="avatarInp" accept="image/*" style="display: none;" onchange="previewFile()">
+                    <input type="file" name="avatar" id="avatarInp" accept=".jpg,.jpeg,.png,.webp" style="display: none;" onchange="previewFile()">
                 </div>
 
                 <div class="form-group">
