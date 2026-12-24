@@ -192,7 +192,11 @@ INSERT INTO users (fullname,email,phone,password,avatar,role) VALUES $(@(1..12 |
     Show '/managers/assign/1'
     Submit "document.querySelector('input[name=assign_id][value=""$managerId""]').form.requestSubmit()"
     Add-Result 'assign manager button' ((Val "SELECT COUNT(*) FROM building_managers WHERE manager_id=$managerId") -eq '1')
-    Add-Blocked 'remove manager button on the assign page' 'existing defect: getAllManagers() returns no building_ids, so the button is never rendered (POST covered by test-csrf.ps1)'
+    # The button opens a SweetAlert2 dialog first.
+    $null = Eval-Js "document.querySelector('input[name=remove_id][value=""$managerId""]').form.querySelector('[type=submit]').click(); true"
+    Add-Result 'remove manager: confirmation dialog opens' ((Wait-For '!!document.querySelector(".swal2-popup .swal2-confirm")') -eq $true)
+    Submit 'document.querySelector(".swal2-confirm").click()'
+    Add-Result 'remove manager button on the assign page' ((Val "SELECT CONCAT(COUNT(*)) FROM building_managers WHERE manager_id=$managerId") -eq '0' -and (Val "SELECT COUNT(*) FROM users WHERE id=$managerId") -eq '1')
     # A form on another origin (data: URL) posts to the application while the admin is signed in.
     foreach ($p in '/users/logout', '/buildings/delete/999999') {
         $html = "<form method=post action='$Base$p'></form><script>document.forms[0].submit()</script>"
@@ -261,10 +265,21 @@ INSERT INTO users (fullname,email,phone,password,avatar,role) VALUES $(@(1..12 |
     Submit "document.querySelector('[name=management_price]').form.requestSubmit()"
     Add-Result 'management fee form' ((Val 'SELECT management_price FROM apartments WHERE id=1') -eq '6600')
     Show '/residents/detail/1'
+    Add-Result 'paid room: reading is locked, no confirm button' ((Eval-Js "!document.querySelector('[name=water_new]') && !document.querySelector('[name=total_money]')") -eq $true)
+
+    Show '/apartments/dashboard/1'
+    Add-Result 'apartment dashboard shows the room and its recorded total' ((Text 'body').Contains('Demo Tower A-101') -and (Text '.bill-total').Length -gt 0 -and (Text 'body').Contains('3,320,000'))
+    Test-Inert 'apartment dashboard'
+
+    Show '/residents/detail/2'
     Fill @{ water_new = '31' }
     Submit "document.querySelector('[name=water_new]').form.requestSubmit()"
-    Add-Result 'water reading form' ((Val 'SELECT water_new FROM utility_readings WHERE apartment_id=1 ORDER BY month DESC LIMIT 1') -eq '31')
-
+    Add-Result 'water reading form' ((Val "SELECT CONCAT(water_old,0x2F,water_new) FROM utility_readings WHERE apartment_id=2 ORDER BY month DESC LIMIT 1") -eq '8/31')
+    Add-Result 'room page shows consumption and the new total' ((Eval-Js "document.getElementById('water_usage').value") -eq '23' -and (Text '.total-bill-display').Contains('4,705,300')) (Text '.total-bill-display')
+    $null = Eval-Js "document.querySelector('.btn-confirm-pay').click(); true"
+    Add-Result 'payment confirmation dialog shows the amount' ((Eval-Js "document.getElementById('paymentConfirmModal').style.display") -eq 'flex' -and (Text '#paymentConfirmModal').Contains('4,705,300'))
+    Submit "document.querySelector('#paymentConfirmModal [type=submit]').click()"
+    Add-Result 'payment confirmation records the amount shown' ((Val "SELECT CONCAT(status,0x2F,total_money) FROM bills WHERE room_id=2 ORDER BY month DESC LIMIT 1") -eq '1/4705300' -and (Eval-Js "!document.querySelector('[name=total_money]')") -eq $true)
     Show '/residents/edit/2'
     Fill @{ fullname = "$Vi Two & <b>" }
     Submit "document.querySelector('[name=fullname]').form.requestSubmit()"

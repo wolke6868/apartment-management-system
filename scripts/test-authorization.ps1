@@ -307,9 +307,11 @@ try {
     $month = Get-Date -Format 'yyyy-MM'
     Test-Write $g $admin 'edit apartment' '/apartments/edit/5' @{ status = 'maintenance'; room_type = 'Studio'; area = '35'; rent_price = '3300000' } 'SELECT status FROM apartments WHERE id=5' 'maintenance'
     Test-Write $g $admin 'management price' '/residents/save_management' @{ room_id = '4'; management_price = '7100' } 'SELECT management_price FROM apartments WHERE id=4' '7100'
-    Test-Write $g $admin 'water reading + global price' '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = '30'; price_lv1 = '9500'; price_lv2 = '17500'; price_lv3 = '19500' } 'SELECT price_lv1 FROM utility_prices WHERE id=3' '9500'
+    Test-Write $g $admin 'water reading + global price' '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = ''; price_lv1 = '9500'; price_lv2 = '17500'; price_lv3 = '19500' } 'SELECT price_lv1 FROM utility_prices WHERE id=2' '9500'
+    Add-Result $g 'admin' 'the price change does not reach the other building' ([string](Sql 'SELECT price_lv1 FROM utility_prices WHERE id=3') -eq '9200') ''
     Test-Write $g $admin 'room services' '/residents/save_services' @{ room_id = '1'; 'services[]' = '2' } 'SELECT service_id FROM apartment_services WHERE apartment_id=1' '2'
-    Test-Write $g $admin 'confirm payment' '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = '3350000' } "SELECT COUNT(*)>0 FROM bills WHERE room_id=2 AND status=1" '1'
+    # room 4 after the 7100 management price above: 5500000 + 244000 + 120000 + 150000 + 60 x 7100
+    Test-Write $g $admin 'confirm payment' '/residents/confirm_payment' @{ room_id = '4'; month = $month; total_money = '6440000' } "SELECT CONCAT(status,0x2F,total_money) FROM bills WHERE room_id=4 AND month='$month'" '1/6440000'
     Test-Write $g $admin 'add service' '/services/add' @{ building_id = '2'; name = 'Authz Svc'; description = 'x'; price = '1'; unit = 'x' } "SELECT COUNT(*) FROM services WHERE name='Authz Svc'" '1'
     Test-Write $g $admin 'delete service' '/services/delete/4' @{ return_building = '2' } 'SELECT COUNT(*) FROM services WHERE id=4' '0'
     Test-Write $g $admin 'add manager' '/managers/add' @{ fullname = 'Authz Mgr'; phone = '0000000700'; email = 'am@example.test' } "SELECT role FROM users WHERE phone='0000000700'" 'manager'

@@ -119,6 +119,8 @@ try {
     Test-Action 'delete manager' $admin $mgr "/managers/delete/$new" @{} "SELECT COUNT(*) FROM users WHERE id=$new" '0' -PostOnly
 
     # ------------------------------------------------------------ residents, vehicles, bills
+    # The 'edit apartment' case above left room 3 in maintenance, and room 6 is seeded so: neither takes a resident.
+    Sql "UPDATE apartments SET status='available' WHERE id IN (3, 6)"
     Test-Action 'assign from list' $mgr $admin '/residents/assign/3' @{ action_type = 'choose_from_list'; resident_id = '1' } 'SELECT IFNULL(resident_id,0) FROM apartments WHERE id=3' '1'
     Test-Action 'assign new' $admin $mgr '/residents/assign_manager/6' ((Resident-Form 'Csrf Assigned' '0000000085' 'CSRF00000085') + @{ action_type = 'manual_create' }) "SELECT COUNT(*) FROM residents WHERE phone='0000000085'" '1'
     Test-Action 'assign direct' $admin $mgr '/residents/assign_direct' @{ apartment_id = '5'; resident_id = '3' } 'SELECT IFNULL(resident_id,0) FROM apartments WHERE id=5' '3' -PostOnly
@@ -126,9 +128,12 @@ try {
     Test-Action 'link building' $admin $mgr '/residents/link_building' @{ resident_id = '3'; building_id = '1' } 'SELECT COUNT(*) FROM resident_building WHERE resident_id=3 AND building_id=1' '1' -PostOnly
     Test-Action 'reset account' $admin $mgr '/residents/reset_account/1' @{} 'SELECT must_change_password FROM users WHERE id=4' '1' -PostOnly
     Test-Action 'import residents' $admin $mgr '/residents/import' @{ return_building = '1' } "SELECT COUNT(*) FROM residents WHERE phone='0000000087'" '1' -PostOnly -File (New-Csv 'file_excel' 'name,phone,idcard,email,dob,gender', 'Csrf Imported,0000000087,CSRF00000087,,1990-01-01,Nam')
-    Test-Action 'confirm payment' $mgr $admin '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = '3350000' } 'SELECT status FROM bills WHERE id=5' '1' -PostOnly
-    Test-Action 'water reading' $mgr $admin '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = '30' } 'SELECT water_new FROM utility_readings WHERE id=4' '30' -PostOnly
-    Test-Action 'water price' $admin $mgr '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = '30'; price_lv1 = '9999'; price_lv2 = '17000'; price_lv3 = '19000' } 'SELECT MIN(price_lv1) FROM utility_prices' '9999' -PostOnly
+    # Water first (room 2, unpaid): a paid period is locked. The price case sends no reading.
+    Test-Action 'water reading' $mgr $admin '/residents/save_utility' @{ room_id = '2'; month = $month; water_new = '30' } 'SELECT water_new FROM utility_readings WHERE id=5' '30' -PostOnly
+    Test-Action 'water price' $admin $mgr '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = ''; price_lv1 = '9999'; price_lv2 = '17000'; price_lv3 = '19000' } 'SELECT price_lv1 FROM utility_prices WHERE building_id=1' '9999' -PostOnly
+    # The amount the manager sees; the server computes it again before recording.
+    $shown = [regex]::Match((Get-Page $mgr '/residents/detail/2').Body, 'name="total_money" value="(\d+)"').Groups[1].Value
+    Test-Action 'confirm payment' $mgr $admin '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = $shown } 'SELECT status FROM bills WHERE id=5' '1' -PostOnly
     Test-Action 'room services' $mgr $admin '/residents/save_services' @{ room_id = '1'; 'services[]' = '2' } 'SELECT GROUP_CONCAT(service_id) FROM apartment_services WHERE apartment_id=1' '2' -PostOnly
     Test-Action 'management fee' $mgr $admin '/residents/save_management' @{ room_id = '1'; management_price = '6500' } 'SELECT management_price FROM apartments WHERE id=1' '6500' -PostOnly
     Test-Action 'edit resident' $mgr $admin '/residents/edit/2' @{ fullname = 'Csrf Edited Resident'; phone = '0000000005'; id_card = 'TEST00000002'; email = 'resident2@example.test'; dob = '1991-02-02'; gender = 'Nam' } 'SELECT fullname FROM residents WHERE id=2' 'Csrf Edited Resident'
