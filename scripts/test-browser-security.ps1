@@ -1,7 +1,7 @@
 # Uses the pages in a real browser (the installed Edge, headless) after the CSRF and XSS changes: forms,
-# vehicle lists built by script, modals, flash messages. No host other than 127.0.0.1 can be resolved, so
-# CDN libraries (jQuery, DataTables, SweetAlert2, Selectize, Chart.js, icon and web fonts) do not load:
-# what depends on them is reported BLOCKED, not passed. Behaviour only, not layout.
+# vehicle lists built by script, modals, flash messages, and the local libraries (jQuery, DataTables,
+# SweetAlert2, Selectize, Chart.js, fonts). No host other than 127.0.0.1 can be resolved: what needs the
+# online address API is reported BLOCKED, not passed. Behaviour only, not layout.
 # Reloads the fake demo data before and after. This file is ASCII.
 . "$PSScriptRoot\common.ps1"
 Assert-TestServer
@@ -66,6 +66,7 @@ INSERT INTO residents (id,user_id,fullname,phone,id_card) VALUES (90,NULL,$n,'00
 INSERT INTO resident_building (resident_id,building_id) VALUES (90,1),(91,1);
 INSERT INTO vehicles (id,resident_id,building_id,basement_id,vehicle_type,license_plate,brand) VALUES (90,90,1,1,'motorbike',$plate,$brand);
 UPDATE vehicles SET brand=$brand WHERE id=1;
+INSERT INTO users (fullname,email,phone,password,avatar,role) VALUES $(@(1..12 | ForEach-Object { "('ZZ Paging {0:D2}','zz.page{0}@example.test','00000007{0:D2}','x','','manager')" -f $_ }) -join ',');
 "@, (New-Object Text.UTF8Encoding $false))
     Invoke-TestSqlFile "$Work\fixtures.sql" 'apartment_test' | Out-Null
 
@@ -79,18 +80,59 @@ UPDATE vehicles SET brand=$brand WHERE id=1;
     # ------------------------------------------------------------ admin
     Login 'admin@example.test'
     Add-Result 'admin dashboard opens' ((Text 'body').Length -gt 100)
-    Add-Blocked 'admin dashboard chart' 'Chart.js comes from a CDN'
+    $drawn = '(function () { var c = document.getElementById("ID"); return !!(window.Chart && c && Chart.getChart(c) && c.width > 0); })()'
+    Show '/dashboard'
+    Add-Result 'admin dashboard chart is drawn' ((Wait-For $drawn.Replace('ID', 'buildingPieChart')) -eq $true)
+    foreach ($font in '400 16px Quicksand', '900 16px "Font Awesome 6 Free"') {
+        $n = Eval-Js "document.fonts.load('$font').then(function (f) { return f.filter(function (x) { return x.status === 'loaded'; }).length; })"
+        Add-Result "local font is loaded: $font" ($n -gt 0) "$n faces"
+    }
+    $links = @(Eval-Js '[].map.call(document.querySelectorAll(".nav-links a, .sidebar a"), function (a) { return a.getAttribute("href"); }).filter(function (h) { return h && h.indexOf("http") === 0; })' | Select-Object -Unique)
+    $broken = @($links | Where-Object { Open-Page $_.Substring($Base.Length); (Eval-Js 'location.pathname') -match '/users/login' -or (Text 'body') -match 'Fatal error|Warning:' })
+    Add-Result "admin menu links open ($($links.Count))" ($links.Count -ge 3 -and $broken.Count -eq 0) ($broken -join ' ')
 
     Show '/buildings/add'
     $typed = "ZZ Browser $Vi & <Tower> 'B'"
+    # The address API is unreachable here, so the form must offer manual entry by itself.
+    Add-Result 'libraries of the address form are loaded from this server' ((Eval-Js '!!(window.jQuery && window.Selectize && document.querySelectorAll(".selectize-control").length === 3)') -eq $true)
+    Add-Result 'address API unreachable: manual entry appears' ((Wait-For "document.getElementById('full_address').type === 'text' && document.getElementById('address_picker').style.display === 'none'") -eq $true)
     Fill @{ name = $typed; address = "12 $Vi"; total_floors = '3'; total_basements = '2'; room_prefix = 'ZB' }
     Submit "document.querySelector('[name=name]').form.requestSubmit()"
     Add-Result 'add building form stores the text unchanged' ((Val "SELECT HEX(name) FROM buildings WHERE room_prefix='ZB'") -eq (Hex $typed))
+    Add-Result 'manual address is stored unchanged' ((Val "SELECT HEX(address) FROM buildings WHERE room_prefix='ZB'") -eq (Hex "12 $Vi"))
     Show '/buildings'
     Add-Result 'building list shows Vietnamese and special characters as text' ((Text 'body').Contains($typed) -and (Text 'body').Contains($Name))
     Test-Inert 'building list'
-    Add-Blocked 'province/district/ward selector' 'jQuery, Selectize, axios and the province API are external'
-    Add-Blocked 'delete building confirmation' 'SweetAlert2 comes from a CDN (server side covered by test-csrf.ps1)'
+    # Stubbed answers: this proves the page code only, not the external service.
+    $stub = 'window.fetch = function (u) { var d = u.indexOf("/p/") > 0 ? { districts: [{ code: 2, name: "ZZ District" }] } : u.indexOf("/d/") > 0 ? { wards: [{ code: 3, name: "ZZ Ward" }] } : [{ code: 1, name: "ZZ Province" }]; return Promise.resolve({ ok: true, json: function () { return Promise.resolve(d); } }); };'
+    $script = (Invoke-Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = $stub }).identifier
+    Show '/buildings/add'
+    $null = Eval-Js 'document.getElementById("province").selectize.setValue("1"); true'
+    $null = Wait-For 'Object.keys(document.getElementById("district").selectize.options).length === 1'
+    $null = Eval-Js 'document.getElementById("district").selectize.setValue("2"); true'
+    $null = Wait-For 'Object.keys(document.getElementById("ward").selectize.options).length === 1'
+    $null = Eval-Js 'document.getElementById("ward").selectize.setValue("3"); true'
+    Add-Result 'address selector builds the address (stubbed API answers)' ((Eval-Js 'document.getElementById("full_address").value') -eq 'ZZ Ward, ZZ District, ZZ Province') (Eval-Js 'document.getElementById("full_address").value')
+    $null = Eval-Js 'document.getElementById("address_manual").click(); true'
+    Add-Result 'manual entry button keeps the chosen address editable' ((Eval-Js 'var i = document.getElementById("full_address"); i.type + "|" + i.required + "|" + i.value') -eq 'text|true|ZZ Ward, ZZ District, ZZ Province')
+    $null = Invoke-Cdp 'Page.removeScriptToEvaluateOnNewDocument' @{ identifier = $script }
+    Add-Blocked 'province/district/ward selector with the real API' 'external service; not reachable in the test browser by design'
+
+    $doomed = Val "SELECT id FROM buildings WHERE room_prefix='ZB'"
+    Show '/buildings/add'
+    Fill @{ name = 'ZZ To Delete'; address = 'x'; total_floors = '1'; total_basements = '0'; room_prefix = 'ZD' }
+    Submit "document.querySelector('[name=name]').form.requestSubmit()"
+    $doomed = Val "SELECT id FROM buildings WHERE room_prefix='ZD'"
+    Show '/buildings'
+    $null = Eval-Js "confirmDelete($doomed); true"
+    Add-Result 'delete building: SweetAlert2 dialog opens' ((Wait-For '!!document.querySelector(".swal2-popup .swal2-confirm")') -eq $true)
+    $null = Eval-Js 'document.querySelector(".swal2-cancel").click(); true'
+    Start-Sleep -Milliseconds 500
+    Add-Result 'delete building: cancel keeps it' ((Val "SELECT COUNT(*) FROM buildings WHERE id=$doomed") -eq '1')
+    $null = Eval-Js "confirmDelete($doomed); true"
+    $null = Wait-For '!!document.querySelector(".swal2-popup .swal2-confirm")'
+    Submit 'document.querySelector(".swal2-confirm").click()'
+    Add-Result 'delete building: confirm removes it' ((Val "SELECT COUNT(*) FROM buildings WHERE id=$doomed") -eq '0')
 
     $b = Val "SELECT id FROM buildings WHERE room_prefix='ZB'"
     Show "/buildings/edit/$b"
@@ -123,6 +165,25 @@ UPDATE vehicles SET brand=$brand WHERE id=1;
     Submit "document.querySelector('[name=update_config]').click()"
     Add-Result 'basement configuration saves' ((Val 'SELECT max_motorbikes FROM basements WHERE id=1') -eq '77')
 
+    Show '/managers'
+    $rows = 'document.querySelectorAll("#globalManagersTable tbody tr").length'
+    $first = 'document.querySelector("#globalManagersTable tbody tr").textContent.replace(/\s+/g, " ")'
+    Add-Result 'managers table is paged by DataTables' ((Eval-Js $rows) -eq 10 -and (Eval-Js '!!document.querySelector(".dataTables_paginate")') -eq $true) "$(Eval-Js $rows) rows"
+    $before = Eval-Js $first
+    $null = Eval-Js 'document.querySelector(".paginate_button.next").click(); true'
+    Add-Result 'managers table: next page' ((Eval-Js $first) -ne $before)
+    $null = Eval-Js 'var s = document.getElementById("customSearch"); s.value = "zz.page7@example.test"; jQuery(s).trigger("keyup"); true'
+    Add-Result 'managers table: search' ((Eval-Js $rows) -eq 1 -and (Eval-Js $first).Contains('ZZ Paging 07')) "$(Eval-Js $rows) rows"
+    $null = Eval-Js 'var s = document.getElementById("customSearch"); s.value = "ZZ Paging"; jQuery(s).trigger("keyup"); true'
+    $column = '(function () { var t = jQuery("#globalManagersTable").DataTable(); var h = [].filter.call(t.table().header().querySelectorAll("th"), function (x) { return x.classList.contains("sorting") || /sorting_/.test(x.className); }); return h.length; })()'
+    $byName = '[].findIndex.call(document.querySelectorAll("#globalManagersTable tbody tr:first-child td"), function (td) { return td.textContent.indexOf("ZZ Paging") >= 0; })'
+    $i = Eval-Js $byName
+    $head = "document.querySelectorAll('#globalManagersTable thead th')[$i]"
+    $null = Eval-Js "$head.click(); true"
+    $one = Eval-Js $first
+    $null = Eval-Js "$head.click(); true"
+    Add-Result 'managers table: sort both ways' ($one -ne (Eval-Js $first) -and "$one$(Eval-Js $first)" -match 'ZZ Paging 01' -and "$one$(Eval-Js $first)" -match 'ZZ Paging 12') "$one / $(Eval-Js $first)"
+
     Show '/managers/add'
     Fill @{ fullname = "ZZ $Vi Manager"; phone = '0000000951'; email = 'zz.browser@example.test' }
     Submit "document.querySelector('[name=fullname]').form.requestSubmit()"
@@ -146,6 +207,11 @@ UPDATE vehicles SET brand=$brand WHERE id=1;
     Login 'manager.a@example.test'
     Add-Result 'manager dashboard shows the building name as text' ((Text 'body').Contains($Name))
     Test-Inert 'manager dashboard'
+    Show '/apartments?building_id=1'
+    Add-Result 'manager apartment chart is drawn' ((Wait-For $drawn.Replace('ID', 'statusChart')) -eq $true)
+    $links = @(Eval-Js '[].map.call(document.querySelectorAll(".sidebar a, aside a"), function (a) { return a.getAttribute("href"); }).filter(function (h) { return h && h.indexOf("http") === 0; })' | Select-Object -Unique)
+    $broken = @($links | Where-Object { Open-Page $_.Substring($Base.Length); (Eval-Js 'location.pathname') -match '/users/login' -or (Text 'body') -match 'Fatal error|Warning:' })
+    Add-Result "manager menu links open ($($links.Count))" ($links.Count -ge 2 -and $broken.Count -eq 0) ($broken -join ' ')
 
     Show '/residents/add?building_id=1'
     Fill @{ fullname = "ZZ $Vi & <Resident>"; phone = '0000000952'; id_card = 'ZZ0000000952'; email = 'zz.res@example.test'; dob = '1990-01-01' }
@@ -222,10 +288,7 @@ UPDATE vehicles SET brand=$brand WHERE id=1;
     Add-Result 'delete service button' ((Val "SELECT COUNT(*) FROM services WHERE id=$s") -eq '0')
     Logout 'manager'
 
-    Add-Blocked 'table search, sort and paging (DataTables)' 'jQuery and DataTables come from a CDN'
-    $cdn = '\$ is not defined|jQuery|Swal|Chart is not defined|DataTable|selectize|axios'
-    $own = @($script:errors | Where-Object { $_ -notmatch $cdn })
-    Add-Result 'no script error other than missing CDN libraries' ($own.Count -eq 0) (($own | Select-Object -Unique) -join ' | ')
+    Test-BrowserClean
     $outside = @($script:answered | Where-Object { $_ -notlike 'http://127.0.0.1*' -and $_ -notlike 'data:*' })
     Add-Result 'no response was received from any other host' ($outside.Count -eq 0) "$($outside.Count) responses"
 }

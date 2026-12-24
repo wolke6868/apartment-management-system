@@ -1,5 +1,5 @@
 <?php require_once APPROOT . '/views/inc/header.php'; ?>
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="<?php echo URLROOT; ?>/public/vendor/datatables/jquery.dataTables.min.css">
 <style>
     /* CSS chung cho bảng */
     table.dataTable thead th { background-color: #5C4033; color: white; padding: 12px; border: none; }
@@ -93,8 +93,8 @@
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+<script src="<?php echo URLROOT; ?>/public/vendor/jquery/jquery.min.js"></script>
+<script src="<?php echo URLROOT; ?>/public/vendor/datatables/jquery.dataTables.min.js"></script>
 <script>
     $(document).ready(function () {
         var table = $('#globalManagersTable').DataTable({ "dom": 'tp', "pageLength": 10 });

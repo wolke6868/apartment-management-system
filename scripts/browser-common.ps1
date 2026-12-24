@@ -11,6 +11,8 @@ $script:requests = @{}       # requestId -> url
 $script:answered = New-Object System.Collections.Generic.List[string]
 $script:blocked = 0
 $script:errors = New-Object System.Collections.Generic.List[string]
+$script:console = New-Object System.Collections.Generic.List[string]     # console.error, incl. CSP violations
+$script:notServed = New-Object System.Collections.Generic.List[string]   # local assets answered with an error
 
 function Receive-Message {
     $buffer = New-Object byte[] 65536
@@ -24,7 +26,17 @@ function Receive-Message {
     switch ($message.method) {
         'Network.requestWillBeSent' { $script:requests[$message.params.requestId] = $message.params.request.url }
         'Runtime.exceptionThrown' { $script:errors.Add("$($message.params.exceptionDetails.exception.description)".Split("`n")[0]) }
-        'Network.responseReceived' { $script:answered.Add($message.params.response.url) }
+        'Network.responseReceived' {
+            $r = $message.params.response
+            $script:answered.Add($r.url)
+            if ($r.url -like '*/public/*' -and $r.status -ge 400) { $script:notServed.Add("$($r.status) $($r.url)") }
+        }
+        'Runtime.consoleAPICalled' {
+            if ($message.params.type -eq 'error') { $script:console.Add((@($message.params.args | ForEach-Object { $_.value }) -join ' ')) }
+        }
+        'Log.entryAdded' {
+            if ($message.params.entry.source -eq 'security') { $script:console.Add($message.params.entry.text) }
+        }
         'Network.loadingFailed' { if ($script:requests[$message.params.requestId] -notlike "http://127.0.0.1*") { $script:blocked++ } }
     }
     return $message
@@ -97,13 +109,21 @@ function Start-TestBrowser {
     if (-not $target) { throw 'the browser did not start' }
     $script:socket = New-Object Net.WebSockets.ClientWebSocket
     $script:socket.ConnectAsync([Uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait()
-    foreach ($d in 'Page', 'Network', 'DOM', 'Runtime') { $null = Invoke-Cdp "$d.enable" }
+    foreach ($d in 'Page', 'Network', 'DOM', 'Runtime', 'Log') { $null = Invoke-Cdp "$d.enable" }
+    $null = Invoke-Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = 'document.addEventListener("securitypolicyviolation", function (e) { console.error("CSP " + e.violatedDirective + " " + e.blockedURI); });' }
     
     # proof that the block is active before the application is opened
     $null = Invoke-Cdp 'Page.navigate' @{ url = 'http://example.invalid/' }
     $external = Eval-Js 'fetch("https://cdnjs.cloudflare.com/", { mode: "no-cors" }).then(function () { return "loaded"; }, function () { return "blocked"; })'
     Add-Result 'external hosts cannot be reached' ($external -eq 'blocked') $external
     if ($external -ne 'blocked') { throw 'external requests are not blocked; stopping' }
+}
+
+# Reported at the end of each browser run.
+function Test-BrowserClean {
+    Add-Result 'no JavaScript error' ($script:errors.Count -eq 0) (($script:errors | Select-Object -Unique) -join ' | ')
+    Add-Result 'no console error or CSP violation' ($script:console.Count -eq 0) (($script:console | Select-Object -Unique) -join ' | ')
+    Add-Result 'every local asset was served' ($script:notServed.Count -eq 0) (($script:notServed | Select-Object -Unique) -join ' | ')
 }
 
 # Closes the browser started here; only processes using its own profile directory are touched.

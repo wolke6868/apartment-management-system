@@ -36,7 +36,7 @@
 
             <div class="form-group">
                 <label>Địa chỉ</label>
-                <input type="text" name="address" value="<?php echo e($data['building']->address); ?>" class="form-control">
+                <input type="text" name="address" maxlength="255" value="<?php echo e($data['building']->address); ?>" class="form-control">
             </div>
 
             <div style="display: flex; gap: 20px;">

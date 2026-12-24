@@ -1,5 +1,8 @@
 <?php
 
+// Errors belong in the log, never in a response, whatever the server's php.ini says.
+ini_set('display_errors', '0');
+
 require_once 'vanvo/config/config.php';
 require_once 'vanvo/helpers/SecurityHeaders.php';
 require_once 'vanvo/helpers/Escape.php';

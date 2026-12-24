@@ -116,19 +116,31 @@ Không có chỗ nào đưa dữ liệu người dùng vào URL có scheme tùy 
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `same-origin` (trang cấp mật khẩu: `no-referrer`) |
-| `Content-Security-Policy` | `frame-ancestors 'none'; object-src 'none'; base-uri 'self'` |
+| `Content-Security-Policy` | xem dưới |
 | `Cache-Control` | `no-store, no-cache, must-revalidate` (ảnh: `private, no-store`) |
 | `X-Powered-By` | bị xóa |
 
-### CSP đầy đủ: chưa áp dụng
+```text
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self';
+connect-src 'self' https://provinces.open-api.vn;
+form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+```
 
-CSP hiện tại **không** hạn chế script, style hay nguồn tải, nên không phải lớp chống XSS. Lý do: view còn nhiều `<script>`, `style=` và `on...=` inline, và tải thư viện từ CDN. Lộ trình đề xuất:
+`index.php` tắt `display_errors`, không phụ thuộc `php.ini` của server.
 
-1. Đưa thư viện CDN về file local (cần phê duyệt tải tài nguyên).
-2. Chuyển script inline ra file `.js`, thay `on...=` bằng `addEventListener`.
-3. Bật `Content-Security-Policy-Report-Only` với `script-src 'self'`, xử lý vi phạm.
-4. Bật chính thức; sau đó siết `style-src`.
-5. Khi có HTTPS thật: thêm HSTS.
+### CSP làm được gì và chưa làm được gì
+
+- Chặn: script, style, font, ảnh từ host khác; `eval`; gửi dữ liệu bằng `fetch` hoặc form tới host lạ (trừ API địa giới); nhúng trang vào khung.
+- **Không chặn:** mã inline bị chèn vào trang, vì còn `'unsafe-inline'`. CSP này **không phải** lớp chống XSS; lớp đó vẫn là escape khi xuất (mục 5, 6).
+- `'self'` tính theo địa chỉ đang mở. Tài nguyên được ghép từ `URLROOT`, nên phải truy cập đúng host trong `URLROOT` (`127.0.0.1`, không phải `localhost`).
+
+Nonce không dùng được lúc này: view còn nhiều handler `on...=` và `style=` inline, nonce không áp dụng cho chúng. Lộ trình (đề xuất cho nhiệm vụ 013):
+
+1. Chuyển `<script>` inline ra file `.js`, thay `on...=` bằng `addEventListener`.
+2. Thử `Content-Security-Policy-Report-Only` với `script-src 'self'` (không gửi report ra ngoài).
+3. Bật chính thức; sau đó chuyển `style=` ra file CSS và siết `style-src`.
+4. Khi có HTTPS thật: thêm HSTS.
 
 ## 8. Cách kiểm thử
 
@@ -137,18 +149,13 @@ Chạy trên console UTF-8 (`test-authentication.ps1` đọc schema bằng `git 
 ```powershell
 .\scripts\start-db.ps1
 .\scripts\start-web.ps1
-.\scripts\test-csrf.ps1              # method + CSRF cho mọi action ghi; nạp lại seed
-.\scripts\test-xss.ps1               # output stored/reflected, flash, JSON, quy tắc mã nguồn; nạp lại seed
-.\scripts\test-browser-security.ps1  # Edge headless, chặn mọi host ngoài 127.0.0.1; nạp lại seed
+.\scripts\test-csrf.ps1              # method + CSRF cho mọi action ghi
+.\scripts\test-xss.ps1               # output stored/reflected, flash, JSON, quy tắc mã nguồn
+.\scripts\test-sql-input.ps1         # chuỗi SQL trong ID, bộ lọc, đăng nhập, trường văn bản
+.\scripts\test-browser-security.ps1  # Edge headless, chặn mọi host ngoài 127.0.0.1
 ```
 
-| Bộ test | Kết quả ngày 2026-12-24 |
-|---|---|
-| `test-csrf.ps1` | 546/546 |
-| `test-xss.ps1` | 53/53 |
-| `test-browser-security.ps1` | 48 PASS, 5 BLOCKED |
-
-BLOCKED (thư viện CDN bị chặn, không tải): biểu đồ admin; chọn tỉnh/huyện/xã; hộp thoại xóa tòa nhà (SweetAlert2); tìm kiếm, sắp xếp, phân trang bảng (DataTables). Thêm một ca bị chặn bởi lỗi có sẵn: nút gỡ quản lý ở trang phân công (mục 9). Test chỉ kiểm tra hành vi, **không** kiểm tra bố cục giao diện.
+Cả bốn **nạp lại seed**. Kết quả: [SECURITY_REVIEW.md](SECURITY_REVIEW.md). Test trình duyệt kiểm tra hành vi, **không** kiểm tra bố cục giao diện.
 
 ## 9. Giới hạn và action chưa xử lý
 
@@ -164,7 +171,7 @@ Lỗi nghiệp vụ có sẵn, chưa sửa:
 
 Bảo mật còn lại:
 
-- CSP chưa chặn script (mục 7). Thư viện CDN chưa có `integrity`.
+- CSP chưa chặn script inline (mục 7).
 - Một action ghi mới đặt trong nhánh `GET` sẽ không bị router chặn (mục 4).
 - Kiểm tra dữ liệu đầu vào mới ở mức kiểu và độ dài cho số tiền, số, trạng thái, loại xe; chưa kiểm tra đầy đủ hồ sơ cư dân (CCCD, ngày sinh).
 - Chưa test trên HTTPS.

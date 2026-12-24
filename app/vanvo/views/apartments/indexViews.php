@@ -1,6 +1,6 @@
 <?php require_once APPROOT . '/views/inc/header.php'; ?>
 
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="<?php echo URLROOT; ?>/public/vendor/datatables/jquery.dataTables.min.css">
 
 <style>
     /* CSS CHO CARD TÒA NHÀ */
