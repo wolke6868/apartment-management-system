@@ -1,14 +1,11 @@
-# Checks the sanitized behaviour on the LOCAL test site: no bank/QR data, no password shown,
-# configured initial passwords work, and errors do not leak connection details.
+# Checks the sanitized behaviour on the LOCAL test site: no bank/QR data, no password or hash shown,
+# new accounts get their own temporary password, and errors do not leak connection details.
 # It creates two throwaway accounts in apartment_test and then reloads the demo seed.
 . "$PSScriptRoot\common.ps1"
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Demo = (Get-Content "$Repo\.local\demo-accounts.ini" | ConvertFrom-StringData).password.Trim('"')
-$def = Get-Content "$Repo\.local\app-defaults.ini" | ConvertFrom-StringData
-$MgrPass = $def.manager_password.Trim('"')
-$ResPass = $def.resident_password.Trim('"')
+$DemoPasswords = 'admin', 'manager_a', 'manager_b', 'resident1', 'resident2', 'resident3' | ForEach-Object { Get-DemoPassword $_ }
 $script:fails = 0
 
 function Send-Http([Net.CookieContainer]$Jar, [string]$Path, [hashtable]$Form) {
@@ -36,16 +33,18 @@ function Login($Email, $Password) {
     $jar = New-Object Net.CookieContainer
     $t = Get-Token (Send-Http $jar '/users/login').Body
     $r = Send-Http $jar '/users/login' @{ email = $Email; password = $Password; csrf_token = $t }
-    return @{ jar = $jar; ok = ($r.Status -eq 302 -and $r.Location -eq "$Base/dashboard") }
+    return @{ jar = $jar; ok = ($r.Status -eq 302 -and $r.Location -eq "$Base/dashboard"); to = [string]$r.Location }
 }
 function Test-NoSecret($Name, $Body) {
-    Check "$Name : no QR service, no initial password" (($Body -notmatch 'vietqr|qr_src|qrImage') -and -not $Body.Contains($MgrPass) -and -not $Body.Contains($ResPass))
+    $shown = @($DemoPasswords | Where-Object { $Body.Contains($_) }).Count
+    Check "$Name : no QR service, no password or hash" (($Body -notmatch 'vietqr|qr_src|qrImage|\$argon2|\$2y\$|temp-password') -and $shown -eq 0)
 }
 
 try {
-    $admin = Login 'admin@example.test' $Demo
-    $mgr = Login 'manager.a@example.test' $Demo
-    $res = Login 'resident2@example.test' $Demo
+    Invoke-TestSql 'DELETE FROM login_throttle' 'apartment_test'
+    $admin = Login 'admin@example.test' (Get-DemoPassword 'admin')
+    $mgr = Login 'manager.a@example.test' (Get-DemoPassword 'manager_a')
+    $res = Login 'resident2@example.test' (Get-DemoPassword 'resident2')
     Check 'login admin / manager / resident' ($admin.ok -and $mgr.ok -and $res.ok)
 
     $r = Send-Http $res.jar '/dashboard'
@@ -61,16 +60,16 @@ try {
     $r = Send-Http $mgr.jar '/public/images/avatars/default_user.png'
     Check 'placeholder avatar is served' ($r.Status -eq 200)
 
-    # New accounts get the configured initial password
-    $t = Get-Token (Send-Http $admin.jar '/users/login').Body
+    # Every new account gets its own temporary password, shown once, to be changed at first login
+    function Get-Temp($Body) { [regex]::Match($Body, '<code class="temp-password">([^<]+)</code>').Groups[1].Value }
     $t = Get-Token (Send-Http $admin.jar '/managers/assign/1').Body
-    $null = Send-Http $admin.jar '/managers/add' @{ fullname = 'Temp Manager'; phone = '0000000071'; email = 'temp.manager@example.test'; csrf_token = $t }
-    Check 'new manager can log in with configured password' (Login 'temp.manager@example.test' $MgrPass).ok
-    $r = Send-Http $mgr.jar '/residents/add?building_id=1' @{ fullname = 'Temp Resident'; phone = '0000000072'; id_card = 'TEST00000072'; email = 'temp.resident@example.test'; dob = '1990-01-01'; gender = 'Nam' }
-    Check 'resident created (302)' ($r.Status -eq 302)
-    Check 'new resident can log in with configured password' (Login 'temp.resident@example.test' $ResPass).ok
-    $salts = Invoke-TestSql "SELECT COUNT(DISTINCT salt) FROM users WHERE email LIKE 'temp.%' AND salt <> ''" 'apartment_test'
-    Check 'new accounts have per-account salts' ([int]$salts -eq 2)
+    $m = Get-Temp (Send-Http $admin.jar '/managers/add' @{ fullname = 'Temp Manager'; phone = '0000000071'; email = 'temp.manager@example.test'; csrf_token = $t }).Body
+    Check 'new manager: temporary password leads to forced change' ($m.Length -eq 20 -and (Login 'temp.manager@example.test' $m).to -eq "$Base/users/change_password")
+    $p = Get-Temp (Send-Http $admin.jar '/residents/add?building_id=1' @{ fullname = 'Temp Resident'; phone = '0000000072'; id_card = 'TEST00000072'; email = 'temp.resident@example.test'; dob = '1990-01-01'; gender = 'Nam' }).Body
+    Check 'new resident: temporary password leads to forced change' ($p.Length -eq 20 -and (Login 'temp.resident@example.test' $p).to -eq "$Base/users/change_password")
+    Check 'the two temporary passwords differ' ($m -ne $p)
+    $kinds = Invoke-TestSql "SELECT COUNT(DISTINCT password) FROM users WHERE email LIKE 'temp.%' AND salt = '' AND password LIKE '`$argon2id`$%'" 'apartment_test'
+    Check 'new accounts store distinct argon2id hashes' ([int]$kinds -eq 2)
 }
 finally {
     & "$PSScriptRoot\seed-db.ps1" | Out-Null
