@@ -46,7 +46,7 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | Controller / action | Khách | Resident | Manager | Admin | Đọc/ghi | Nguồn ID và kiểm tra đối tượng |
 |---|---|---|---|---|---|---|
 | `home/index` | ✔ | ✔ | ✔ | ✔ | đọc | |
-| `users/login`, `users/logout` | ✔ | ✔ | ✔ | ✔ | | |
+| `users/login`, `users/logout` | ✔ | ✔ | ✔ | ✔ | | `logout` chỉ nhận POST + CSRF |
 | `users/profile`, `users/change_password` | ✘ | ✔ | ✔ | ✔ | ghi | Luôn là user của session |
 | `dashboard/index` | ✘ | ✔ | ✔ | ✔ | đọc | Theo vai trò |
 | `admin/dashboard` | ✘ | ✘ | ✘ | ✔ | đọc | |
@@ -56,6 +56,9 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `managers/assign/{building}` | ✘ | ✘ | ✘ | ✔ | ghi | `assign_id` phải là tài khoản manager |
 | `managers/import/{building?}` | ✘ | ✘ | ✘ | ✔ | import | Chỉ gán tài khoản manager |
 | `managers/edit/{id}`, `update/{id}`, `delete/{id}` | ✘ | ✘ | ✘ | ✔ | ghi, upload, xóa | Đối tượng phải là manager, nếu không 404 |
+| `managers/reset_password/{id}` | ✘ | ✘ | ✘ | ✔ | ghi | POST + CSRF; đối tượng phải là manager |
+| `residents/reset_account/{resident}` | ✘ | ✘ | ✘ | ✔ | ghi | POST + CSRF; tài khoản phải là cư dân |
+| `residents/link_building` | ✘ | ✘ | S* | ✔ | ghi | POST + CSRF; cư dân, tòa, phòng |
 | `apartments/index` | ✘ | ✘ | S | ✔ | đọc | Manager chọn tòa ngoài phạm vi thì vẫn chỉ thấy tòa của mình |
 | `apartments/add_bulk` | ✘ | ✘ | ✘ | ✔ | ghi | |
 | `apartments/edit/{apt}` | ✘ | ✘ | S | ✔ | ghi | Tòa của căn hộ |
@@ -90,11 +93,13 @@ Quan hệ được lưu ở ba nơi và có thể lệch nhau. Ứng dụng ch�
 - Xe: cả tòa của xe và tòa của hầm phải trong phạm vi.
 - Trang tầng hầm: manager không thấy tên, SĐT, phòng của chủ xe không có liên kết với tòa đó.
 
-Để thêm cư dân đã có vào tòa thứ hai, admin dùng chức năng **thêm cư dân** tại tòa đó với đúng số điện thoại. Hệ thống tạo liên kết, không tạo hồ sơ mới và không cập nhật hồ sơ cũ.
+Để thêm cư dân đã có vào tòa thứ hai, dùng chức năng **thêm cư dân** tại tòa đó với đúng số điện thoại, rồi xác nhận liên kết (`residents/link_building`). Không tạo hồ sơ mới và không cập nhật hồ sơ cũ. Manager chỉ liên kết được khi quản lý mọi tòa gắn với cư dân.
+
+Khi một tài khoản đang buộc đổi mật khẩu, router chặn mọi action trừ `users/change_password` và `users/logout`.
 
 ### Liên kết tài khoản
 
-Chưa có bước xác minh danh tính, nên manager không được tạo hồ sơ cư dân mới gắn với tài khoản đã tồn tại (theo số điện thoại; khi import thì cả email). Trường hợp này cần admin. Admin vẫn liên kết được như trước.
+Trùng SĐT hoặc email không phải bằng chứng danh tính: không vai trò nào tạo được hồ sơ cư dân mới gắn với tài khoản sẵn có. Chi tiết: [AUTHENTICATION.md](AUTHENTICATION.md), mục 9.
 
 ### URL tương thích
 
@@ -156,13 +161,13 @@ Chỉ chạy với instance test.
 | `test-authorization-positive.ps1` | Không reset; tạo fixture riêng (`ZZFX`, SĐT `0999…`), chỉ xóa fixture, đối chiếu checksum cuối |
 | `test-internal-access.ps1` | Chỉ đọc |
 
-Kết quả ngày 2026-12-24:
+Kết quả ngày 2026-12-24 (sau phần xác thực):
 
 | Bộ test | Kết quả |
 |---|---|
-| `test-authorization.ps1` | 398/398 |
-| `test-authorization-positive.ps1` | 80/80 (admin 21, manager 24, phạm vi cư dân 28, liên kết tài khoản 5, dọn dữ liệu 2) |
-| `test-internal-access.ps1` | 107/107 |
+| `test-authorization.ps1` | 412/412 (398 ca cũ và 14 ca cho ba route mới) |
+| `test-authorization-positive.ps1` | 81/81 |
+| `test-internal-access.ps1` | 113/113 |
 | `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
 ## 8. Quyết định đã phê duyệt (Lead Agent, PROMPT 006B)
@@ -181,8 +186,8 @@ Kết quả ngày 2026-12-24:
 Bảo mật:
 
 - CSRF chưa đầy đủ; `delete_vehicle` và đồng bộ hầm vẫn ghi dữ liệu bằng GET.
-- Chưa sửa XSS, kiểm tra file upload, đăng nhập (đổi session ID, thông báo lỗi) và lưu mật khẩu.
-- Chưa có quy trình xác minh danh tính khi liên kết tài khoản cư dân; admin vẫn liên kết theo SĐT/email, kể cả với tài khoản admin hoặc manager.
+- Chưa sửa XSS và kiểm tra file upload. Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
+- Chưa có quy trình xác minh danh tính khi liên kết hồ sơ cư dân.
 - `confirm_payment` vẫn nhận số tiền và tháng từ client.
 - Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).
 - Một số redirect dùng `HTTP_REFERER` mà không kiểm tra.
@@ -193,4 +198,4 @@ Lỗi nghiệp vụ đã thấy, không sửa trong nhiệm vụ này:
 - Trang chi tiết phòng tìm hóa đơn theo tháng dạng `m-Y` trong khi dữ liệu lưu `Y-m` (đọc mã).
 - Lưu chỉ số nước ghi `water_old = 0` (đọc mã).
 - Đăng ký biển số trùng vẫn báo thành công (đọc mã).
-- Thêm cư dân thất bại giữa chừng có thể để lại tài khoản không có hồ sơ; manager thử lại sẽ bị từ chối (đọc mã).
+- Import cư dân không có ngày sinh hoặc CCCD hợp lệ thì dòng đó thất bại (được đếm, không để lại tài khoản).

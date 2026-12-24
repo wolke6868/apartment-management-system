@@ -31,8 +31,7 @@ Không cần cài thêm phần mềm. Không cần bật Apache trong XAMPP Cont
 |---|---|---|
 | `test-root.cnf` | `config\test-root.cnf.example` | Tài khoản quản trị của **instance test** (chỉ script dùng) |
 | `app-db.ini` | `config\app-db.ini.example` | User và mật khẩu database của ứng dụng (không phải root) |
-| `app-defaults.ini` | `config\app-defaults.ini.example` | Mật khẩu ban đầu cho manager, cư dân mới |
-| `demo-accounts.ini` | `config\demo-accounts.ini.example` | Mật khẩu chung của tài khoản demo |
+| `demo-accounts.ini` | `config\demo-accounts.ini.example` | Mật khẩu riêng cho từng tài khoản demo |
 
 ```powershell
 .\scripts\init-local-config.ps1
@@ -40,7 +39,9 @@ Không cần cài thêm phần mềm. Không cần bật Apache trong XAMPP Cont
 
 Script tạo các file còn thiếu với mật khẩu ngẫu nhiên, không ghi đè file đã có. Có thể tự chép file mẫu và thay `CHANGE_ME` (mật khẩu chỉ gồm chữ và số).
 
-Ứng dụng không có mật khẩu dự phòng: thiếu `app-db.ini` hoặc `app-defaults.ini` thì trả HTTP 500 với thông báo chung, chi tiết nằm trong log PHP.
+Nếu `demo-accounts.ini` còn ở dạng cũ (một khóa `password`), sao lưu rồi xóa nó và chạy lại script. `app-defaults.ini` không còn được dùng.
+
+Ứng dụng không có mật khẩu dự phòng: thiếu `app-db.ini` thì trả HTTP 500 với thông báo chung, chi tiết nằm trong log PHP.
 
 > **Đường dẫn cố định:** script và cấu hình giả định project ở `E:\dev\apartment-repo`, XAMPP ở `E:\xampp`, datadir test ở `E:\dev\mariadb-test`. Ở máy khác, sửa `scripts\common.ps1`, `scripts\mariadb-test.ini`, `scripts\httpd-test.conf`.
 ## 3. Khởi động và dừng
@@ -73,7 +74,7 @@ URL: <http://127.0.0.1:8088/Apartment/users/login>
 | resident | `resident1@example.test`, `resident2@example.test` | Tower A |
 | resident | `resident3@example.test` | Tower B |
 
-Mật khẩu nằm trong `.local\demo-accounts.ini`.
+Mật khẩu của từng tài khoản nằm trong `.local\demo-accounts.ini` (`admin`, `manager_a`, `manager_b`, `resident1`–`resident3`). Xác thực và phiên: xem [AUTHENTICATION.md](AUTHENTICATION.md).
 
 > **Cảnh báo khi dùng trình duyệt:** các trang vẫn tải tài nguyên ngoài (jsDelivr, Google Fonts, cdnjs, DataTables, jQuery, picsum, freepik, via.placeholder, provinces.open-api.vn). Muốn chạy hoàn toàn cục bộ thì chặn request ngoài trước khi mở ứng dụng.
 
@@ -109,7 +110,13 @@ Không dựa vào dòng "kết nối thành công" ở trang chủ.
 
 Cả hai script từ chối chạy nếu server không phải instance test. Tháng của hóa đơn và chỉ số nước tính theo ngày nạp seed, nên sang tháng mới cần nạp lại.
 
-Khi schema thay đổi, hiện chưa có script tự xóa và tạo lại database.
+Database đã có từ trước được nâng cấp bằng migration (sao lưu trước):
+
+```powershell
+.\scripts\migrate-db.ps1
+```
+
+Database mới chỉ cần `schema.sql`. `seed-db.ps1` cần `php` trong `PATH` để băm mật khẩu demo.
 
 ### Dựng lại từ đầu
 
@@ -133,10 +140,16 @@ Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên ph
 Test phân quyền, xem [AUTHORIZATION.md](AUTHORIZATION.md) (gồm cả hai bộ test khác). Script này **nạp lại seed** trước và sau khi chạy.
 
 ```powershell
+.\scripts\test-authentication.ps1
+```
+
+Test xác thực và phiên, xem [AUTHENTICATION.md](AUTHENTICATION.md). Cũng **nạp lại seed**.
+
+```powershell
 .\scripts\verify-sanitization.ps1
 ```
 
-Kiểm tra không còn thông tin ngân hàng hay mật khẩu trên giao diện, tài khoản mới dùng mật khẩu đã cấu hình, và lỗi cấu hình không lộ thông tin. Script tạo hai tài khoản tạm rồi **nạp lại seed**, và đổi tạm `.local\app-db.ini` rồi khôi phục.
+Kiểm tra không còn thông tin ngân hàng, mật khẩu hay hash trên giao diện, tài khoản mới có mật khẩu tạm riêng, và lỗi cấu hình không lộ thông tin. Script tạo hai tài khoản tạm rồi **nạp lại seed**, và đổi tạm `.local\app-db.ini` rồi khôi phục.
 
 ## 9. Log
 
@@ -153,10 +166,8 @@ Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION
 
 - `/apartments/dashboard/{id}` lỗi fatal: `ResidentModels::getResidentsByRoom()` không tồn tại.
 - Dashboard cư dân hiển thị dữ liệu ghi cứng, không đọc database.
-- CSRF chưa đầy đủ.
+- CSRF chưa đầy đủ ở các module ngoài xác thực.
 - **GET làm thay đổi dữ liệu:** `/apartments/basement` (tạo hầm), `/residents/delete_vehicle/{id}` (xóa xe).
-- Đăng nhập không kiểm tra CSRF, không đổi session ID, phân biệt "email không tồn tại" với "sai mật khẩu", và điền lại mật khẩu vào form.
-- `users.password` là `varchar(32)`, không chứa được bcrypt. Đổi mật khẩu vì vậy sẽ hỏng. Tài khoản demo dùng MD5 + salt **chỉ cho baseline**; cần xử lý ở P0 Authentication. Mọi tài khoản mới vẫn dùng chung một mật khẩu ban đầu và chưa bị buộc đổi.
 - `HomeControllers` không tự kiểm tra kết nối; thông báo "thành công" chỉ có nghĩa là trang không dừng vì lỗi.
 
 ## 11. Giới hạn của môi trường test
