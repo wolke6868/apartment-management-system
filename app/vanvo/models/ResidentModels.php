@@ -112,14 +112,16 @@ class ResidentModels extends Database {
 
     // 7. Cập nhật
     public function updateResident($data) {
-        $this->db->query("UPDATE residents SET fullname = :name, phone = :phone, id_card = :card, email = :email, dob = :dob, gender = :gender WHERE id = :id");
+        // A stored gender outside the ENUM (old data) cannot be written back: leave the column alone.
+        $gender = in_array($data['gender'], ['Nam', 'Nữ'], true) ? ', gender = :gender' : '';
+        $this->db->query("UPDATE residents SET fullname = :name, phone = :phone, id_card = :card, email = :email, dob = :dob$gender WHERE id = :id");
         $this->db->bind(':id', $data['id']);
         $this->db->bind(':name', $data['fullname']);
         $this->db->bind(':phone', $data['phone']);
         $this->db->bind(':card', $data['id_card']);
         $this->db->bind(':email', $data['email']);
         $this->db->bind(':dob', $data['dob']);
-        $this->db->bind(':gender', $data['gender']);
+        if ($gender !== '') $this->db->bind(':gender', $data['gender']);
         return $this->db->execute();
     }
 

@@ -209,7 +209,6 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                         <select name="gender" class="form-control">
                             <option value="Nam">Nam</option>
                             <option value="Nữ">Nữ</option>
-                            <option value="Khác">Khác</option>
                         </select>
                     </div>
                 </div>

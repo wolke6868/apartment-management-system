@@ -74,6 +74,7 @@
                 <div class="col-input form-group">
                     <label>Giới tính</label>
                     <select name="gender" class="form-control">
+                        <?php if(!in_array($data['resident']->gender, ['Nam', 'Nữ'], true)): ?><option value="" selected>(chưa xác định)</option><?php endif; ?>
                         <option value="Nam" <?php echo $data['resident']->gender == 'Nam' ? 'selected' : ''; ?>>Nam</option>
                         <option value="Nữ" <?php echo $data['resident']->gender == 'Nữ' ? 'selected' : ''; ?>>Nữ</option>
                     </select>

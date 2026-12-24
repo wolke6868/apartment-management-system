@@ -1,5 +1,12 @@
 <?php
 class ResidentsControllers extends Controller {
+    const VEHICLE_ERRORS = [
+        'DUPLICATE' => 'Biển số này đã được đăng ký.',
+        'FULL' => 'Hầm hết chỗ!',
+        'BUSY' => 'Hệ thống đang đăng ký xe khác, hãy thử lại.',
+        'ERROR' => 'Không đăng ký được xe.',
+    ];
+    const ROOM_TAKEN = 'Lỗi: phòng đang bảo trì hoặc đã có cư dân khác. Chưa thay đổi gì.';
     
     public function __construct() {
         Auth::requireRole(Auth::ADMIN, Auth::MANAGER);
@@ -67,8 +74,10 @@ class ResidentsControllers extends Controller {
                 $resident_id = (int)Auth::requireResidentInBuilding($_POST['resident_id'] ?? null, $current_building_id)->id;
                 if ($this->apartmentModel->assignResident($apartment_id, $resident_id)) {
                     flash('msg_flash', 'Gán phòng thành công!', 'success');
-                    header('location: ' . URLROOT . '/apartments?building_id=' . $current_building_id); exit;
+                } else {
+                    flash('msg_flash', self::ROOM_TAKEN, 'error');
                 }
+                header('location: ' . URLROOT . '/apartments?building_id=' . $current_building_id); exit;
             }
         }
         $data = ['apartment' => $apartment, 'waiting_list' => $waiting_list];
@@ -86,7 +95,7 @@ class ResidentsControllers extends Controller {
             if ($this->apartmentModel->assignResident($apartment_id, $resident_id)) {
                 flash('msg_flash', 'Đã thêm cư dân vào phòng thành công!', 'success');
             } else {
-                flash('msg_flash', 'Có lỗi xảy ra.', 'error');
+                flash('msg_flash', self::ROOM_TAKEN, 'error');
             }
             header('location: ' . URLROOT . '/residents?building_id=' . $building_id);
         }
@@ -119,8 +128,8 @@ class ResidentsControllers extends Controller {
         $phone = trim($postData['phone']);
         $id_card = trim($postData['id_card']);
         $email = trim($postData['email']);
-        $dob = $postData['dob'];
-        $gender = $postData['gender'];
+        $dob = $postData['dob'] ?? '';
+        $gender = $postData['gender'] ?? '';
 
         if (!preg_match('/^[0-9]{9,11}$/', $phone)) {
             flash('msg_flash', 'SĐT không hợp lệ', 'error'); 
@@ -130,6 +139,12 @@ class ResidentsControllers extends Controller {
         if ($email !== '' && !Email::isValid($email)) {
             flash('msg_flash', 'Email không hợp lệ', 'error');
             $this->redirectBack($context, $building_id, $apartment_id);
+        }
+
+        // Kiểm tra phòng trước khi tạo bất kỳ bản ghi nào
+        if ($context == 'assign' && !$this->apartmentModel->canReceiveResident($apartment_id)) {
+            flash('msg_flash', self::ROOM_TAKEN, 'error');
+            $this->redirect('/apartments?building_id=' . $building_id);
         }
 
         // Manager không được kéo cư dân của tòa khác về phạm vi của mình (kiểm tra trước khi ghi)
@@ -158,11 +173,18 @@ class ResidentsControllers extends Controller {
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
+        $profile = ResidentInput::normalize(['fullname' => $fullname, 'phone' => $phone, 'id_card' => $id_card,
+            'email' => $email, 'dob' => $dob, 'gender' => $gender]);
+        if ($error = ResidentInput::error($profile)) {
+            flash('msg_flash', 'Lỗi: ' . $error, 'error');
+            $this->redirectBack($context, $building_id, $apartment_id);
+        }
+
         try {
-            $account = $this->createResidentRecord([
-                'fullname' => $fullname, 'phone' => $phone, 'id_card' => $id_card,
-                'email' => $email, 'dob' => $dob, 'gender' => $gender
-            ], $building_id, $context == 'assign' ? $apartment_id : null);
+            $account = $this->createResidentRecord($profile, $building_id, $context == 'assign' ? $apartment_id : null);
+        } catch (RoomTakenException $e) {
+            flash('msg_flash', self::ROOM_TAKEN, 'error');
+            $this->redirectBack($context, $building_id, $apartment_id);
         } catch (PDOException $e) {
             error_log('Resident not created, SQLSTATE ' . $e->getCode());
             flash('msg_flash', 'Lỗi: không tạo được cư dân (CCCD, SĐT hoặc email bị trùng, hoặc dữ liệu không hợp lệ).', 'error');
@@ -182,7 +204,7 @@ class ResidentsControllers extends Controller {
             $account = $this->userModel->createAccount($data['fullname'], $data['email'], $data['phone'], Auth::RESIDENT, Auth::isAdmin());
             $resident_id = $this->residentModel->addResident(['user_id' => $account['id']] + $data);
             if ($building_id) $this->residentModel->linkResidentToBuilding($resident_id, $building_id);
-            if ($apartment_id) $this->apartmentModel->assignResident($apartment_id, $resident_id);
+            if ($apartment_id && !$this->apartmentModel->assignResident($apartment_id, $resident_id)) throw new RoomTakenException;
             return $account;
         });
     }
@@ -199,10 +221,15 @@ class ResidentsControllers extends Controller {
             Auth::allow((int)$room->building_id === $building_id);
             $apartment_id = (int)$room->id;
         }
-        Database::transaction(function () use ($resident_id, $building_id, $apartment_id) {
-            $this->residentModel->linkResidentToBuilding($resident_id, $building_id);
-            if ($apartment_id) $this->apartmentModel->assignResident($apartment_id, $resident_id);
-        });
+        try {
+            Database::transaction(function () use ($resident_id, $building_id, $apartment_id) {
+                $this->residentModel->linkResidentToBuilding($resident_id, $building_id);
+                if ($apartment_id && !$this->apartmentModel->assignResident($apartment_id, $resident_id)) throw new RoomTakenException;
+            });
+        } catch (RoomTakenException $e) {
+            flash('msg_flash', self::ROOM_TAKEN, 'error');
+            $this->redirect('/apartments?building_id=' . $building_id);
+        }
         flash('msg_flash', 'Đã liên kết cư dân vào tòa nhà.', 'success');
         $this->redirect($apartment_id ? '/apartments?building_id=' . $building_id : '/residents?building_id=' . $building_id);
     }
@@ -310,6 +337,7 @@ class ResidentsControllers extends Controller {
                 $countSuccess = 0;
                 $countSkipped = 0;
                 $countFailed = 0;
+                $countNoRoom = 0;
                 $issued = [];
 
                 foreach ($rows as $row) {
@@ -320,7 +348,7 @@ class ResidentsControllers extends Controller {
                     $dob = CsvHelper::date($dob);
                     $gender = CsvHelper::gender($gender);
                     if (!CsvHelper::validName($fullname) || !preg_match('/^[0-9]{9,11}$/', $raw_phone)
-                            || strlen($id_card) > 20 || $dob === null || $gender === null) {
+                            || $dob === null || $gender === null) {
                         $countFailed++;
                         continue;
                     }
@@ -331,7 +359,7 @@ class ResidentsControllers extends Controller {
                         // Hồ sơ sẵn có: không tự liên kết sang tòa khác
                         if (Auth::residentInScope($known->id) && !empty($target_building_id)
                                 && $this->residentModel->checkResidentInBuilding($known->id, $target_building_id)) {
-                            if (isset($return_room)) $this->apartmentModel->assignResident($return_room, $known->id);
+                            if (isset($return_room) && !$this->apartmentModel->assignResident($return_room, $known->id)) $countNoRoom++;
                             $countSuccess++;
                         } else {
                             $countSkipped++;
@@ -350,13 +378,23 @@ class ResidentsControllers extends Controller {
                         continue;
                     }
 
+                    $profile = ResidentInput::normalize(['fullname' => $fullname, 'phone' => $raw_phone, 'id_card' => $id_card,
+                        'email' => $email, 'dob' => $dob, 'gender' => $gender]);
+                    if (ResidentInput::error($profile)) {
+                        $countFailed++;
+                        continue;
+                    }
+
+                    // Một phòng chỉ đứng tên một người: các dòng sau vẫn được tạo nhưng không gắn phòng.
+                    $room_for_row = isset($return_room) && $this->apartmentModel->canReceiveResident($return_room)
+                        ? $return_room : null;
                     try {
-                        $account = $this->createResidentRecord([
-                            'fullname' => $fullname, 'phone' => $raw_phone, 'id_card' => $id_card,
-                            'email' => $email, 'dob' => $dob ?: null, 'gender' => $gender
-                        ], $target_building_id ?: null, $return_room ?? null);
+                        $account = $this->createResidentRecord($profile, $target_building_id ?: null, $room_for_row);
+                        if (isset($return_room) && $room_for_row === null) $countNoRoom++;
                         if ($account['password'] !== null) $issued[] = $account;
                         $countSuccess++;
+                    } catch (RoomTakenException $e) {
+                        $countFailed++;
                     } catch (PDOException $e) {
                         error_log('Import row not created, SQLSTATE ' . $e->getCode());
                         $countFailed++;
@@ -364,6 +402,7 @@ class ResidentsControllers extends Controller {
                 }
                 $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi, đã có hồ sơ/tài khoản)." : '';
                 if ($countFailed) $note .= " $countFailed dòng lỗi dữ liệu, không tạo.";
+                if ($countNoRoom) $note .= " $countNoRoom cư dân không được gắn phòng vì phòng đã có người hoặc đang bảo trì.";
                 if ($issued) $this->showCredentials($issued, $redirect_url, "Import thành công $countSuccess cư dân." . $note);
                 flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
             } catch (Exception $e) {
@@ -380,101 +419,24 @@ class ResidentsControllers extends Controller {
     // =========================================================================
 
     public function detail($room_id) {
-        $aptModel = $this->model('Apartment');
-        $residentModel = $this->model('Resident');
-        $vehicleModel = $this->model('Vehicle');
-        $serviceModel = $this->model('Service'); 
-        $utilityModel = $this->model('Utility'); 
-        $billModel = $this->model('Bill');
-        
         $room = Auth::requireApartment($room_id);
         $room_id = (int)$room->id;
+        $serviceModel = $this->model('Service');
 
-        $current_month = date('m-Y');
-        $bill_db = $billModel->getBill($room_id, $current_month);
-        $payment_status = $bill_db ? $bill_db->status : 0;
-        
-        $residents = $residentModel->getResidentsByBuildingScope($room->building_id); 
-        $room_residents = [];
-        $head = null;
-
-        foreach($residents as $res) {
-            if(isset($res->full_room_name) && isset($room->full_room_name)) {
-                if(strpos($res->full_room_name, $room->full_room_name) !== false) {
-                    $room_residents[] = $res;
-                    if(!$head) $head = $res; 
-                }
-            }
-        }
-        
-        $water_members = count($room_residents) ?: 1; 
-
-        $vehicles = []; $vehicle_fee = 0;
-        if ($head) {
-            $vehicles = Auth::filterVehicles($vehicleModel->getVehiclesByResident($head->id));
-            foreach($vehicles as $v) {
-                $current_price = ($v->vehicle_type == 'motorbike') ? ($v->price_motorbike ?? 0) : ($v->price_car ?? 0);
-                $v->parking_fee = $current_price;
-                $vehicle_fee += $current_price;
-            }
-        }
-
-        $registered_services = $serviceModel->getRegisteredServices($room_id);
-        $service_fee = 0;
-        foreach($registered_services as $sv) { $service_fee += $sv->price; }
-
-        // Tính nước
-        $current_month_ym = date('Y-m'); 
-        $reading = $utilityModel->getReadingByMonth($room_id, $current_month_ym);
-        if(!$reading) {
-            $last_reading = $utilityModel->getLatestReading($room_id);
-            $reading = (object) ['elec_old' => 0, 'elec_new' => 0, 'water_old' => ($last_reading ? $last_reading->water_new : 0), 'water_new' => 0];
-        }
-        $usage_water = max(0, $reading->water_new - $reading->water_old);
-
-        $price_config = $utilityModel->getWaterPrices();
-        $price_lv1 = $price_config->price_lv1 ?? 6000;
-        $price_lv2 = $price_config->price_lv2 ?? 8000;
-        $price_lv3 = $price_config->price_lv3 ?? 10000;
-
-        $quota_lv1 = $water_members * 4;
-        $quota_lv2 = $water_members * 2;
-        $bill_water = 0; $detail_water = []; $remain = $usage_water;
-
-        if ($remain > 0) {
-            $use = min($remain, $quota_lv1); $cost = $use * $price_lv1;
-            $bill_water += $cost; $remain -= $use;
-            $detail_water[] = ['name' => 'Định mức 1', 'vol' => $use, 'price' => $price_lv1, 'total' => $cost];
-        }
-        if ($remain > 0) {
-            $use = min($remain, $quota_lv2); $cost = $use * $price_lv2;
-            $bill_water += $cost; $remain -= $use;
-            $detail_water[] = ['name' => 'Định mức 2', 'vol' => $use, 'price' => $price_lv2, 'total' => $cost];
-        }
-        if ($remain > 0) {
-            $cost = $remain * $price_lv3; $bill_water += $cost;
-            $detail_water[] = ['name' => 'Ngoài Đ.Mức', 'vol' => $remain, 'price' => $price_lv3, 'total' => $cost];
-        }
-
-        $area = $room->area ?? 0;
-        $price_per_m2 = $room->management_price ?? 6000;
-        $management_fee = $area * $price_per_m2;
-        $total_bill = $room->rent_price + $vehicle_fee + $bill_water + $service_fee + $management_fee;
+        $billing = new BillingService;
+        $period = BillingPeriod::current();
+        $quote = $billing->quote($room_id, $period);
+        $bill = $billing->findBill($room_id, $period);
+        $head = $quote['resident'];
 
         $data = [
-            'room' => $room, 'head' => $head, 'residents' => $room_residents, 'vehicles' => $vehicles,
+            'room' => $quote['room'], 'head' => $head, 'residents' => $head ? [$head] : [],
+            'vehicles' => $quote['vehicles'],
             'all_services' => $serviceModel->getServicesByBuilding($room->building_id),
-            'registered_services' => $registered_services,
-            'utility' => [
-                'reading' => $reading, 'usage_water' => $usage_water, 'water_members' => $water_members,
-                'detail_water' => $detail_water, 'month' => $current_month_ym,
-                'prices' => ['lv1' => $price_lv1, 'lv2' => $price_lv2, 'lv3' => $price_lv3]
-            ],
-            'management' => ['area' => $area, 'price' => $price_per_m2, 'total' => $management_fee],
-            'bill' => [
-                'rent' => $room->rent_price, 'water' => $bill_water, 'vehicle' => $vehicle_fee,
-                'service' => $service_fee, 'management' => $management_fee, 'total' => $total_bill, 'status' => $payment_status
-            ]
+            'registered_services' => $quote['services'],
+            'period' => $period, 'quote' => $quote,
+            // A paid bill shows what was recorded; it is never recomputed with today's prices.
+            'paid_bill' => $bill && (int)$bill->status === 1 ? $bill : null
         ];
         $this->view('residents/detail_manager', $data);
     }
@@ -482,53 +444,93 @@ class ResidentsControllers extends Controller {
     public function confirm_payment() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
-            $month = $this->monthOrNull($_POST['month'] ?? null);
-            $total = Input::amount($_POST['total_money'] ?? null);
-            if ($month === null || $total === null) {
+            $back = '/residents/detail_manager/' . $room_id;
+            $month = $_POST['month'] ?? null;
+            // total_money is only what the user saw on screen; the recorded amount is computed by the service.
+            $shown = Input::int($_POST['total_money'] ?? null);
+            if (!BillingPeriod::isValid($month) || $shown === null) {
                 flash('msg_flash', 'Lỗi: tháng hoặc số tiền không hợp lệ.', 'error');
-                $this->redirect('/residents/detail_manager/' . $room_id);
+                $this->redirect($back);
             }
-            if($this->model('Bill')->updatePaymentStatus($room_id, $month, $total, 1)) {
-                flash('msg_flash', 'Thanh toán thành công!', 'success');
+            if ($month !== BillingPeriod::current()) {
+                flash('msg_flash', 'Lỗi: chỉ xác nhận được hóa đơn của kỳ hiện tại. Hãy tải lại trang.', 'error');
+                $this->redirect($back);
             }
-            header('location: ' . URLROOT . '/residents/detail_manager/' . $room_id);
+            try {
+                $result = (new BillingService)->confirmPayment($room_id, $month, $shown);
+            } catch (PDOException $e) {
+                // The transaction has been rolled back.
+                if (!Database::isDuplicate($e)) error_log('Payment not recorded, SQLSTATE ' . $e->getCode());
+                $result = Database::isDuplicate($e) ? 'paid' : 'failed';
+            }
+            $messages = [
+                'ok' => ['Thanh toán thành công!', 'success'],
+                'paid' => ['Hóa đơn kỳ này đã được xác nhận thu trước đó. Không ghi thêm.', 'warning'],
+                'incomplete' => ['Lỗi: hóa đơn chưa đủ dữ liệu nên chưa thể xác nhận thu.', 'error'],
+                'failed' => ['Lỗi: không ghi nhận được thanh toán. Chưa thay đổi gì.', 'error'],
+                'changed' => ['Tổng tiền đã thay đổi so với lúc hiển thị. Hãy kiểm tra hóa đơn mới rồi xác nhận lại.', 'error'],
+            ];
+            flash('msg_flash', ...$messages[$result]);
+            $this->redirect($back);
         }
     }
 
     public function save_utility() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
-            $month = $this->monthOrNull($_POST['month'] ?? null);
-            $water = Input::int($_POST['water_new'] ?? null);
+            $room = Auth::requireApartment($_POST['room_id'] ?? null);
+            $room_id = (int)$room->id;
+            $building_id = (int)$room->building_id;
+            $back = '/residents/detail_manager/' . $room_id;
+            $month = $_POST['month'] ?? null;
+
+            // Validate every field before writing anything.
+            $hasReading = isset($_POST['water_new']) && $_POST['water_new'] !== '';
+            $closing = $hasReading ? Input::int($_POST['water_new'], 0, BillingService::MAX_METER) : null;
+            $hasOpening = isset($_POST['water_old']) && $_POST['water_old'] !== '';
+            $opening = $hasOpening ? Input::int($_POST['water_old'], 0, BillingService::MAX_METER) : null;
             $prices = [];
             if (isset($_POST['price_lv1'])) {
-                foreach (['price_lv1', 'price_lv2', 'price_lv3'] as $key) $prices[] = Input::amount($_POST[$key] ?? null);
+                foreach (['price_lv1', 'price_lv2', 'price_lv3'] as $key) $prices[] = Input::int($_POST[$key] ?? null, 0, 1000000);
             }
-            if ($month === null || $water === null || in_array(null, $prices, true)) {
+            if (!BillingPeriod::isValid($month) || ($hasReading && $closing === null) || ($hasOpening && $opening === null)
+                    || in_array(null, $prices, true)) {
                 flash('msg_flash', 'Lỗi: chỉ số hoặc đơn giá nước không hợp lệ.', 'error');
-                $this->redirect('/residents/detail_manager/' . $room_id);
+                $this->redirect($back);
             }
-            $dataRead = [
-                'apartment_id' => $room_id, 'month' => $month,
-                'elec_old' => 0, 'elec_new' => 0, 'water_old' => 0, 'water_new' => $water
-            ];
-            $this->model('Utility')->saveReading($dataRead);
-            $message = 'Đã lưu chỉ số nước!';
+
+            $billing = new BillingService;
+            $changed = $prices && $prices !== $billing->waterPrices($building_id);
+            if (!$hasReading && !($changed && Auth::isAdmin())) {
+                flash('msg_flash', 'Lỗi: chưa nhập chỉ số mới.', 'error');
+                $this->redirect($back);
+            }
+            if ($hasReading) {
+                if ($month !== BillingPeriod::current()) {
+                    flash('msg_flash', 'Lỗi: chỉ ghi được chỉ số của kỳ hiện tại. Hãy tải lại trang.', 'error');
+                    $this->redirect($back);
+                }
+                $error = $billing->saveReading($room_id, $month, $closing, $opening);
+                if ($error !== null) {
+                    flash('msg_flash', 'Lỗi: ' . $error, 'error');
+                    $this->redirect($back);
+                }
+            }
+
+            $message = $hasReading ? 'Đã lưu chỉ số nước!' : 'Đã cập nhật đơn giá nước của tòa nhà.';
             $type = 'success';
-            if(isset($_POST['price_lv1'])) {
-                // Đơn giá nước dùng chung cho TẤT CẢ tòa nhà -> chỉ Admin được đổi
+            if ($changed) {
+                // Đơn giá theo tòa nhà; chỉ Admin được đổi.
                 if (Auth::isAdmin()) {
-                    $this->model('Utility')->updateWaterPrices($_POST['price_lv1'], $_POST['price_lv2'], $_POST['price_lv3']);
-                } elseif ($this->waterPricesChanged($_POST)) {
+                    $billing->saveWaterPrices($building_id, $prices);
+                } else {
                     $message = 'Đã lưu chỉ số nước. Đơn giá nước không đổi: chỉ Admin được sửa.';
                     $type = 'warning';
                 }
             }
             flash('msg_flash', $message, $type);
-            header('location: ' . URLROOT . '/residents/detail_manager/' . $room_id);
+            $this->redirect($back);
         }
     }
-
     public function save_services() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room = Auth::requireApartment($_POST['room_id'] ?? null);
@@ -571,21 +573,31 @@ class ResidentsControllers extends Controller {
         }
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $dataRes = [
-                'id' => $id, 'fullname' => trim($_POST['fullname']), 'phone' => trim($_POST['phone']),
-                'id_card' => trim($_POST['id_card']), 'email' => trim($_POST['email']),
-                'dob' => $_POST['dob'], 'gender' => $_POST['gender']
-            ];
+            $dataRes = ResidentInput::normalize($_POST);
+            // A field that is not changed keeps its stored value, valid or not: old profiles stay editable.
+            $changed = ResidentInput::changedFields($dataRes, $resident);
+            if ($error = ResidentInput::error($dataRes, $changed)) {
+                flash('msg_flash', 'Lỗi: ' . $error, 'error');
+                $this->redirect('/residents/edit/' . $id);
+            }
+            foreach (array_diff(ResidentInput::FIELDS, $changed) as $field) $dataRes[$field] = $resident->$field;
+            $dataRes['id'] = $id;
             // Đổi SĐT/email sang của người khác: từ chối
             $newPhone = $dataRes['phone'] !== $resident->phone ? $dataRes['phone'] : null;
-            $newEmail = $dataRes['email'] !== (string)$resident->email ? $dataRes['email'] : '';
+            $newEmail = $dataRes['email'] !== $resident->email ? (string)$dataRes['email'] : '';
             if (($newEmail !== '' && !Email::isValid($newEmail))
                     || $this->userModel->identifierTaken($newPhone, $newEmail, (int)$resident->user_id)
                     || $this->residentModel->identifierTaken($newPhone, $newEmail, $id)) {
                 flash('msg_flash', 'Lỗi: email không hợp lệ, hoặc SĐT/email đã thuộc tài khoản/hồ sơ khác.', 'error');
                 $this->redirect('/residents/edit/' . $id);
             }
-            $this->residentModel->updateResident($dataRes);
+            try {
+                $this->residentModel->updateResident($dataRes);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', 'Lỗi: CCCD đã thuộc hồ sơ khác. Chưa thay đổi gì.', 'error');
+                $this->redirect('/residents/edit/' . $id);
+            }
 
             // Xử lý xe (logic cũ)
             if (!empty($_POST['new_license_plate'])) {
@@ -596,23 +608,20 @@ class ResidentsControllers extends Controller {
                     flash('msg_flash', 'Lỗi: thông tin xe không hợp lệ, chưa thêm xe.', 'error');
                     $this->redirect('/residents/edit/' . $id);
                 }
-                $v_plate = strtoupper($plate);
-                $all_basements = $this->model('Basement')->getBasementsByBuilding($building_id_post);
-                $assigned_basement_id = null;
-                if ($all_basements) {
-                    foreach ($all_basements as $base) {
-                        $limit = ($v_type == 'motorbike') ? $base->max_motorbikes : $base->max_cars;
-                        $current = $this->model('Vehicle')->countVehiclesInBasement($base->id, $v_type);
-                        if ($current < $limit) { $assigned_basement_id = $base->id; break; }
-                    }
-                }
-                if ($assigned_basement_id) {
-                    $this->model('Vehicle')->addVehicle([
+                $v_plate = mb_strtoupper($plate, 'UTF-8');
+                // Hầm đầu tiên của tòa còn chỗ; biển số trùng thì dừng ngay.
+                $result = 'FULL';
+                foreach ($this->model('Basement')->getBasementsByBuilding($building_id_post) as $base) {
+                    $result = $this->model('Vehicle')->register([
                         'resident_id' => $id, 'building_id' => $building_id_post,
-                        'basement_id' => $assigned_basement_id, 'vehicle_type' => $v_type,
+                        'basement_id' => (int)$base->id, 'vehicle_type' => $v_type,
                         'license_plate' => $v_plate, 'brand' => $v_brand
                     ]);
-                } else { flash('msg_flash', 'Hầm hết chỗ!', 'warning'); }
+                    if ($result !== 'FULL') break;
+                }
+                if ($result !== 'OK') {
+                    flash('msg_flash', 'Đã lưu hồ sơ nhưng chưa thêm xe: ' . self::VEHICLE_ERRORS[$result], 'error');
+                }
             }
             flash('msg_flash', 'Cập nhật thành công!', 'success');
             header('location: ' . URLROOT . '/residents?building_id=' . $building_id_post); exit;
@@ -624,7 +633,11 @@ class ResidentsControllers extends Controller {
         $resident_id = (int)Auth::requireResidentControl($resident_id)->id;
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $this->residentModel->deleteResident($resident_id);
+            // Trả phòng và xóa hồ sơ cùng lúc. Hóa đơn cũ và tài khoản đăng nhập được giữ lại.
+            Database::transaction(function () use ($resident_id) {
+                $this->apartmentModel->removeResidentFromApartment($resident_id);
+                $this->residentModel->deleteResident($resident_id);
+            });
             flash('msg_flash', 'Đã xóa cư dân.', 'success');
         }
         if ($building = Auth::id($_POST['return_building'] ?? null)) header('location: ' . URLROOT . '/residents?building_id=' . $building);
@@ -663,17 +676,13 @@ class ResidentsControllers extends Controller {
                 $this->redirectBackOr($back);
             }
 
-            $vehicleModel = $this->model('Vehicle');
-            if ($vehicleModel->isBasementFull((int)$basement->id, $type)) {
-                flash('msg_flash', 'Hầm hết chỗ!', 'error');
-            } else {
-                $vehicleModel->addVehicle([
-                    'resident_id' => $resident_id, 'building_id' => $building_id,
-                    'basement_id' => (int)$basement->id, 'vehicle_type' => $type,
-                    'license_plate' => strtoupper($plate), 'brand' => $brand
-                ]);
-                flash('msg_flash', 'Đăng ký xe thành công!', 'success');
-            }
+            $result = $this->model('Vehicle')->register([
+                'resident_id' => $resident_id, 'building_id' => $building_id,
+                'basement_id' => (int)$basement->id, 'vehicle_type' => $type,
+                'license_plate' => mb_strtoupper($plate, 'UTF-8'), 'brand' => $brand
+            ]);
+            if ($result === 'OK') flash('msg_flash', 'Đăng ký xe thành công!', 'success');
+            else flash('msg_flash', self::VEHICLE_ERRORS[$result], 'error');
             $this->redirectBackOr($back);
         }
     }
@@ -698,16 +707,5 @@ class ResidentsControllers extends Controller {
         return (int)Auth::requireBuilding($value)->id;
     }
 
-    private function monthOrNull($value) {
-        return is_string($value) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $value) ? $value : null;
-    }
-
-    private function waterPricesChanged($post) {
-        $current = $this->model('Utility')->getWaterPrices();
-        foreach (['price_lv1' => 6000, 'price_lv2' => 8000, 'price_lv3' => 10000] as $key => $default) {
-            if ((float)($post[$key] ?? 0) != (float)($current->$key ?? $default)) return true;
-        }
-        return false;
-    }
 }
 ?>

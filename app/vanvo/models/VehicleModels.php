@@ -66,24 +66,31 @@ class VehicleModels extends Database {
         return ($current >= $max_limit);
     }
 
-    // 5. Thêm xe mới
-    public function addVehicle($data) {
-        $this->db->query("SELECT id FROM vehicles WHERE license_plate = :plate");
-        $this->db->bind(':plate', $data['license_plate']);
-        if ($this->db->single()) return "DUPLICATE";
+    // 5. Đăng ký xe. Một khóa đặt tên tuần tự hóa việc kiểm tra biển số + sức chứa với việc ghi,
+    //    vì schema chưa có UNIQUE trên license_plate. Returns OK, DUPLICATE, FULL, BUSY or ERROR.
+    public function register($data) {
+        $this->db->query("SELECT GET_LOCK('apartment.vehicle', 5) AS locked");
+        if ((int)$this->db->single()->locked !== 1) return 'BUSY';
+        try {
+            $this->db->query("SELECT id FROM vehicles WHERE license_plate = :plate LIMIT 1");
+            $this->db->bind(':plate', $data['license_plate']);
+            if ($this->db->single()) return 'DUPLICATE';
+            if ($this->isBasementFull($data['basement_id'], $data['vehicle_type'])) return 'FULL';
 
-        $this->db->query("INSERT INTO vehicles (resident_id, building_id, basement_id, vehicle_type, license_plate, brand) 
-                          VALUES (:rid, :bid, :base_id, :type, :plate, :brand)");
-        $this->db->bind(':rid', $data['resident_id']);
-        $this->db->bind(':bid', $data['building_id']);
-        $this->db->bind(':base_id', $data['basement_id']);
-        $this->db->bind(':type', $data['vehicle_type']);
-        $this->db->bind(':plate', $data['license_plate']);
-        $this->db->bind(':brand', $data['brand']);
-
-        return $this->db->execute() ? "OK" : "ERROR";
+            $this->db->query("INSERT INTO vehicles (resident_id, building_id, basement_id, vehicle_type, license_plate, brand)
+                              VALUES (:rid, :bid, :base_id, :type, :plate, :brand)");
+            $this->db->bind(':rid', $data['resident_id']);
+            $this->db->bind(':bid', $data['building_id']);
+            $this->db->bind(':base_id', $data['basement_id']);
+            $this->db->bind(':type', $data['vehicle_type']);
+            $this->db->bind(':plate', $data['license_plate']);
+            $this->db->bind(':brand', $data['brand']);
+            return $this->db->execute() ? 'OK' : 'ERROR';
+        } finally {
+            $this->db->query("SELECT RELEASE_LOCK('apartment.vehicle')");
+            $this->db->single();
+        }
     }
-
     // 6. Xóa xe
     public function deleteVehicle($id) {
         $this->db->query("DELETE FROM vehicles WHERE id = :id");

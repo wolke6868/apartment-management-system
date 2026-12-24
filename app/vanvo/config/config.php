@@ -6,6 +6,9 @@
 // A stack trace in the error log must not contain call arguments: they can be passwords.
 ini_set('zend.exception_ignore_args', '1');
 
+// Billing months and payment times follow Vietnam time, whatever php.ini says.
+date_default_timezone_set('Asia/Ho_Chi_Minh');
+
 // Stops with a generic message (details go to the PHP error log) if a setting is missing.
 function loadLocalConfig($file, array $keys) {
     $path = dirname(__DIR__, 3) . '/.local/' . $file;
