@@ -1,4 +1,4 @@
-</div> <footer class="main-footer" style="text-align: center; padding: 20px; margin-top: 30px; border-top: 1px solid #eee; color: #777;">
+</div> <footer class="main-footer" style="box-sizing: border-box; text-align: center; padding: 20px; margin-top: 30px;">
         <p>&copy; <?php echo date('Y'); ?> Hệ thống Quản lý Chung cư Cao cấp</p>
     </footer>
 

@@ -13,6 +13,7 @@ function Add-Result($Name, [bool]$Ok, $Detail = '') { $Results.Add([pscustomobje
 function Text([string]$Selector) { Eval-Js "(document.querySelector('$Selector') || {}).textContent || ''" }
 function Count-Of([string]$Selector) { [int](Eval-Js "document.querySelectorAll('$Selector').length") }
 function Set-Viewport([int]$Width, [int]$Height, [bool]$Mobile) {
+    $script:viewWidth = $Width
     $null = Invoke-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = $Width; height = $Height; deviceScaleFactor = 1; mobile = $Mobile }
 }
 function Save-Screen([string]$Name) {
@@ -21,7 +22,8 @@ function Save-Screen([string]$Name) {
 }
 # The page as a whole must not scroll sideways (wide tables scroll inside their own box), with no PHP message.
 function Test-Page([string]$Case, [string]$Shot) {
-    $width = Eval-Js 'document.documentElement.scrollWidth + "/" + window.innerWidth'
+    # against the requested width: on a phone window.innerWidth grows with content that is too wide
+    $width = "$(Eval-Js 'document.documentElement.scrollWidth')/$($script:viewWidth)"
     $w, $v = $width -split '/'
     Add-Result "$Case : fits the viewport" ([int]$w -le [int]$v) $width
     Add-Result "$Case : no PHP message" ((Text 'body') -notmatch 'Warning:|Notice:|Fatal error|Deprecated:')

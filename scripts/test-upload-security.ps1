@@ -279,6 +279,7 @@ try {
     }
     foreach ($d in $OldDirs) { if (-not (Test-Path "$d\.htaccess")) { throw "missing $d\.htaccess" } }
     foreach ($d in "$Repo\app\images\avatars", "$Repo\app\public\uploads\buildings", "$Repo\app\public\images\avatars") {
+        New-Item -ItemType Directory -Force $d | Out-Null   # a fresh clone has no old upload folders
         foreach ($n in 'zzfx_old.jpg', 'zzfx_old.php') {
             Copy-Item "$Fix\$(if ($n -like '*.php') { 'script.php' } else { 'ok.jpg' })" "$d\$n"
             $legacy += "$d\$n"

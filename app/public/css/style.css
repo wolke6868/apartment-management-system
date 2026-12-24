@@ -602,3 +602,6 @@ footer {
         grid-template-columns: 1fr !important; 
     }
 }
+
+/* The small card (login) also fits a phone: same 440px outer width on a wide screen. */
+.wrapper:not(.main-page) { box-sizing: border-box; width: 440px; max-width: calc(100% - 20px); }

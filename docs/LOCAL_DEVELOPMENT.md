@@ -46,6 +46,8 @@ Chạy lại được: không ghi đè cấu hình, không xóa database, không
 
 Mật khẩu được sinh riêng trên máy bạn, nằm trong `.local\demo-accounts.ini`. Mở file để xem; đừng commit hay gửi đi. Xác thực và phiên: [AUTHENTICATION.md](AUTHENTICATION.md).
 
+Dữ liệu demo có hóa đơn đứng tên `resident2` và `resident3`; `resident1` chưa có hóa đơn nào (hóa đơn cũ của phòng A-101 cố ý không gán chủ sở hữu, xem [RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
+
 Bản demo không cấu hình thanh toán: không có tài khoản ngân hàng và không tạo mã QR.
 
 ## 4. Dừng và chạy lại

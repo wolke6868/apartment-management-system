@@ -183,7 +183,7 @@
                 $bgColor = '#ffe3e3';
                 $borderColor = '#dc3545';
                 $textColor = '#721c24';
-                $statusText = '⚠ CHƯA ĐÓNG';
+                $statusText = 'CHƯA ĐÓNG';
                 $iconStatus = 'fa-exclamation-triangle';
             }
         } 
@@ -193,7 +193,7 @@
             $bgColor = '#ffe3e3';
             $borderColor = '#dc3545';
             $textColor = '#721c24';
-            $statusText = '⚠ NỢ PHÍ';
+            $statusText = 'NỢ PHÍ';
             $iconStatus = 'fa-exclamation-triangle';
         }
     ?>
