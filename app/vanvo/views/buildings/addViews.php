@@ -1,6 +1,6 @@
 <?php require_once APPROOT . '/views/inc/header.php'; ?>
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.bootstrap4.min.css" />
+<link rel="stylesheet" href="<?php echo URLROOT; ?>/public/vendor/selectize/selectize.bootstrap4.css" />
 
 <style>
     /* Tùy chỉnh Selectize */
@@ -62,7 +62,7 @@
         <div class="form-group" style="background: #FFF8E1; padding: 15px; border-radius: 8px; border: 1px dashed #A08358;">
             <label style="color: #CF4B00; margin-bottom: 10px;"><i class="fas fa-map-marker-alt"></i> Địa chỉ Tòa nhà <span style="color:red">*</span></label>
             
-            <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 15px;">
+            <div id="address_picker" style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 15px;">
                 <select id="province" placeholder="Tỉnh/Thành phố..."></select>
 
                 <div style="display: flex; gap: 15px;">
@@ -77,7 +77,11 @@
             <input type="text" id="street_name" placeholder="Số nhà, tên đường cụ thể..." 
                    style="width: 100%; padding: 10px; border: 1px solid #A08358; border-radius: 8px;">
             
-            <input type="hidden" name="address" id="full_address" value="<?php echo e($data['address']); ?>">
+            <input type="hidden" name="address" id="full_address" maxlength="255" value="<?php echo e($data['address']); ?>"
+                   style="width: 100%; padding: 10px; border: 1px solid #A08358; border-radius: 8px;">
+
+            <small id="address_note" style="display:block; margin-top:8px; color:#666; font-weight: normal;"></small>
+            <button type="button" id="address_manual" style="background:none; border:none; padding:0; width:auto; color:#CF4B00; text-decoration:underline; cursor:pointer;">Nhập địa chỉ thủ công</button>
         </div>
         <div style="display: flex; gap: 20px;">
             <div class="form-group" style="flex: 1;">
@@ -105,9 +109,8 @@
     </form>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/0.21.1/axios.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js"></script>
+<script src="<?php echo URLROOT; ?>/public/vendor/jquery/jquery.min.js"></script>
+<script src="<?php echo URLROOT; ?>/public/vendor/selectize/selectize.min.js"></script>
 
 <script>
     var $selectProvince, selectProvince;
@@ -140,7 +143,7 @@
             if(value) {
                 selectDistrict.clear(); selectDistrict.clearOptions();
                 selectWard.clear(); selectWard.clearOptions();
-                callApiDistrict(host + "p/" + value + "?depth=2");
+                loadUnits("p/" + encodeURIComponent(value) + "?depth=2", selectDistrict, function (data) { return data.districts; });
             } else {
                 selectDistrict.clearOptions();
                 selectWard.clearOptions();
@@ -151,7 +154,7 @@
         selectDistrict.on('change', function(value) {
             if(value) {
                 selectWard.clear(); selectWard.clearOptions();
-                callApiWard(host + "d/" + value + "?depth=2");
+                loadUnits("d/" + encodeURIComponent(value) + "?depth=2", selectWard, function (data) { return data.wards; });
             } else {
                 selectWard.clearOptions();
             }
@@ -162,35 +165,44 @@
             updateAddress();
         });
 
-        callAPI('https://provinces.open-api.vn/api/?depth=1');
+        loadUnits('?depth=1', selectProvince, function (data) { return data; });
     });
 
     const host = "https://provinces.open-api.vn/api/";
-    
-    var callAPI = (api) => {
-        return axios.get(api).then((response) => {
-            selectProvince.addOption(response.data); 
-            selectProvince.refreshOptions();
-        });
-    }
-    
-    var callApiDistrict = (api) => {
-        return axios.get(api).then((response) => {
-            selectDistrict.addOption(response.data.districts);
-            selectDistrict.refreshOptions();
-        });
+
+    // Only numeric unit codes are sent; no form data, cookie or referrer. The names are a convenience:
+    // when the service cannot be reached the address is typed by hand.
+    function loadUnits(path, target, pick) {
+        return fetch(host + path, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(5000) })
+            .then(function (response) {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            })
+            .then(function (data) {
+                target.addOption(pick(data));
+                target.refreshOptions(false);
+            })
+            .catch(function () {
+                useManualAddress('Không tải được danh sách địa giới. Vui lòng nhập địa chỉ đầy đủ.');
+            });
     }
 
-    var callApiWard = (api) => {
-        return axios.get(api).then((response) => {
-            selectWard.addOption(response.data.wards);
-            selectWard.refreshOptions();
-        });
+    function useManualAddress(note) {
+        var input = document.getElementById('full_address');
+        input.type = 'text';
+        input.required = true;
+        input.placeholder = 'Địa chỉ đầy đủ (số nhà, đường, phường/xã, tỉnh/thành phố)';
+        document.getElementById('address_picker').style.display = 'none';
+        document.getElementById('street_name').style.display = 'none';
+        document.getElementById('address_manual').style.display = 'none';
+        document.getElementById('address_note').textContent = note;
     }
+    document.getElementById('address_manual').addEventListener('click', function () { useManualAddress(''); });
 
     $("#street_name").on('input', () => { updateAddress(); })
 
     var updateAddress = () => {
+        if (document.getElementById('full_address').type === 'text') return;
         var pData = selectProvince.getItem(selectProvince.getValue());
         var dData = selectDistrict.getItem(selectDistrict.getValue());
         var wData = selectWard.getItem(selectWard.getValue());
@@ -208,7 +220,6 @@
         if(provinceText) fullAddr += (fullAddr ? ", " : "") + provinceText;
 
         $("#full_address").val(fullAddr);
-        console.log("Địa chỉ: " + fullAddr);
     }
 </script>
 

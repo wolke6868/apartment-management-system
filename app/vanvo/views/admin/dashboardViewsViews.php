@@ -1,5 +1,5 @@
 <?php require_once APPROOT . '/views/inc/header.php'; ?>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="<?php echo URLROOT; ?>/public/vendor/chartjs/chart.umd.min.js"></script>
 
 <style>
     /* --- KHUNG BAO NGOÀI --- */

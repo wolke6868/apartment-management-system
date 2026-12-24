@@ -1,0 +1,2 @@
+# Third-party files are stored byte for byte, so that their SHA-256 can be checked.
+app/public/vendor/** -text
