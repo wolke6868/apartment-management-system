@@ -197,7 +197,7 @@ Cần `php` trong `PATH`. Kết quả ngày 2026-12-24: 220/220.
 - Danh sách mật khẩu phổ biến nhỏ, không phải kho mật khẩu bị lộ.
 - Chưa có quy trình trên giao diện cho tài khoản mồ côi; xử lý bằng SQL thủ công.
 - `migrate-db.ps1` chỉ hỗ trợ instance test; môi trường khác cần quy trình migrate riêng.
-- Dashboard cư dân vẫn hiển thị số liệu ghi cứng (T42), không phải dữ liệu thật của cư dân.
+- Hồ sơ cư dân đã đứng tên hóa đơn phát hành thì không xóa được ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
 - Bàn giao mật khẩu tạm làm thủ công; import lớn mà mất trang kết quả thì phải cấp lại từng người.
 - Kẻ tấn công cùng địa chỉ nguồn có thể làm người khác bị chặn tạm thời; tấn công phân tán có thể chặn một email từng phút một.
 - Sau reverse proxy, mọi người dùng chung `REMOTE_ADDR`: phải cấu hình proxy tin cậy trước khi triển khai.

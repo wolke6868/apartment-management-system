@@ -1,0 +1,69 @@
+/* Resident portal (same colours as the previous resident dashboard). */
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Quicksand', sans-serif; }
+body { background: #f5f7fa; display: flex; min-height: 100vh; color: #444; }
+
+.sidebar { width: 260px; background: #7994a0; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; color: #fff; flex-shrink: 0; }
+.avatar-container { width: 100px; height: 100px; border-radius: 50%; background: #fff; overflow: hidden; margin-bottom: 30px; border: 3px solid rgba(255,255,255,0.3); }
+.avatar-container img { width: 100%; height: 100%; object-fit: cover; }
+.menu-group { width: 100%; display: flex; flex-direction: column; gap: 15px; }
+.menu-btn { display: block; width: 100%; background: #fff; color: #5d7580; border: none; padding: 10px 20px; border-radius: 25px; font-size: 1rem; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+.menu-btn:hover { background: #f0f0f0; }
+.menu-btn.active { background: #d35400; color: #fff; }
+.logout-form { margin-top: auto; width: 100%; }
+
+.main-content { flex: 1; min-width: 0; padding: 30px 40px; display: flex; flex-direction: column; gap: 25px; }
+.card, .bill-card { background: #fff; border-radius: 12px; padding: 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
+.bill-card { border-top: 5px solid #8e44ad; }
+.card-title { font-size: 1.2rem; font-weight: bold; color: #34495e; margin-bottom: 15px; }
+.bill-title { font-size: 1.2rem; font-weight: bold; color: #8e44ad; margin-bottom: 10px; }
+.muted { color: #777; font-size: 0.9rem; }
+.empty { color: #777; font-style: italic; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; }
+.stat { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
+.stat b { display: block; font-size: 1.5rem; color: #2c3e50; margin-top: 5px; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 25px; }
+.facts span { color: #777; display: block; font-size: 0.85rem; }
+
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
+.badge-paid { background: #d4edda; color: #155724; }
+.badge-issued { background: #fdecea; color: #a93226; }
+.badge-none, .badge-unverified { background: #fff3cd; color: #856404; }
+
+.amount { font-size: 1.6rem; font-weight: bold; color: #c0392b; margin: 8px 0; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { background: #34495e; color: #fff; padding: 10px 12px; text-align: left; font-size: 0.9rem; white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid #eee; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+
+.link { color: #1f6f8b; font-weight: 600; }
+.note { background: #eef5f7; border-radius: 8px; padding: 12px 15px; font-size: 0.95rem; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 15px; }
+.filters label { display: block; font-size: 0.85rem; color: #777; }
+.filters select, .filters input { padding: 7px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95rem; }
+.filters button { background: #7994a0; color: #fff; border: none; border-radius: 6px; padding: 8px 18px; font-weight: bold; cursor: pointer; }
+
+@media (max-width: 800px) {
+    body { flex-direction: column; }
+    .sidebar { width: 100%; padding: 15px; }
+    .avatar-container { display: none; }
+    .menu-group { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .menu-btn { width: auto; padding: 8px 14px; font-size: 0.9rem; }
+    .logout-form { margin-top: 8px; width: auto; }
+    .main-content { padding: 15px; }
+    .card, .bill-card { padding: 16px; }
+}
+
+/* Phones: each row of a wide table becomes a block of "column: value" lines */
+@media (max-width: 600px) {
+    table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+    table.stack thead { display: none; }
+    table.stack tr { border: 1px solid #e5e9ec; border-radius: 8px; padding: 6px 12px; margin-bottom: 10px; }
+    table.stack td, table.stack td.num { display: flex; justify-content: space-between; gap: 15px; padding: 5px 0; border: none; text-align: right; white-space: normal; }
+    table.stack td::before { content: attr(data-label); color: #777; text-align: left; }
+    table.stack td[data-label=""] { justify-content: flex-end; }
+}

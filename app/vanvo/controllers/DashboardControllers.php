@@ -1,4 +1,6 @@
 <?php
+require_once APPROOT . '/services/BillingPeriod.php';
+
 class DashboardControllers extends Controller {
     
     // 1. HÀM INDEX: CỔNG PHÂN LOẠI NGƯỜI DÙNG
@@ -66,8 +68,7 @@ class DashboardControllers extends Controller {
 
     // 4. DASHBOARD CHO CƯ DÂN (RESIDENT)
     private function residentDashboard() {
-        // Lấy ID cư dân
-        $userId = Auth::requireLogin()->id;
+        $userId = (int)Auth::requireLogin()->id;
 
         // Tài khoản không có hồ sơ cư dân (mồ côi): không hiển thị dữ liệu cư dân nào
         if (!$this->model('Resident')->hasProfile($userId)) {
@@ -75,63 +76,7 @@ class DashboardControllers extends Controller {
             return;
         }
 
-        // --- KHỞI TẠO MODEL (Mở comment khi bạn đã có Model thực tế) ---
-        // $residentModel = $this->model('Resident');
-        // $billModel = $this->model('Bill');
-        // $serviceModel = $this->model('Service');
-
-        // --- [PHẦN 1] DỮ LIỆU GIẢ LẬP HÓA ĐƠN ---
-        // (Sau này thay bằng: $billData = $billModel->getCurrentBill($userId);)
-        $billData = [
-            'rent' => 1000000,       // Tiền thuê phòng
-            'water' => 151636,       // Tiền nước
-            'service' => 0,          // Dịch vụ đã đăng ký
-            'parking' => 0,          // Phí gửi xe
-            'management' => 180000,  // Phí quản lý
-            'total' => 1331636,      // Tổng cộng
-            'status' => 0            // 0: Chưa thanh toán
-        ];
-
-        // --- [PHẦN 2] DỮ LIỆU GIẢ LẬP DỊCH VỤ ---
-        // (Sau này thay bằng: $servicesData = $serviceModel->getAllServices();)
-        $servicesData = [
-            [
-                'id' => 1,
-                'name' => 'Gym',
-                'description' => 'Phòng tập Full dụng cụ tầng 2',
-                'price' => 200000,
-                'unit' => 'Tháng'
-            ],
-            [
-                'id' => 2,
-                'name' => 'Phòng cộng đồng',
-                'description' => 'Thuê tổ chức tiệc (4h)',
-                'price' => 150000,
-                'unit' => 'Lần'
-            ],
-            [
-                'id' => 3,
-                'name' => 'Vệ sinh phòng',
-                'description' => 'Dọn dẹp cơ bản, hút bụi',
-                'price' => 50000,
-                'unit' => 'Lần'
-            ],
-            [
-                'id' => 4,
-                'name' => 'Giặt ủi',
-                'description' => 'Giặt sấy 5kg',
-                'price' => 30000,
-                'unit' => 'Kg'
-            ]
-        ];
-
-        // Đóng gói dữ liệu
-        $data = [
-            'bill' => $billData,
-            'services' => $servicesData
-        ];
-
-        // Gọi View Cư dân
-        $this->view('dashboard/resident_index', $data);
+        $portal = $this->model('Portal');
+        $this->view('dashboard/resident_index', $portal->overview($userId, BillingPeriod::current()));
     }
 }

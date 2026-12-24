@@ -57,6 +57,7 @@
 | `services/index` | GET | đọc | | menu |
 | `services/add`, `services/update`, `services/delete/{id}` | POST | tạo, sửa, xóa | `services` | form, nút |
 | `media/avatar/{user}`, `media/building/{id}` | GET | đọc | | thẻ `img` |
+| `portal/bills`, `portal/bill/{id}` | GET | đọc (cư dân) | | menu, liên kết, form lọc |
 
 Alias: `residents/assign_manager` → `assign`, `residents/detail_manager` → `detail` (cùng chính sách với action đích).
 
@@ -161,7 +162,7 @@ Cả bốn **nạp lại seed**. Kết quả: [SECURITY_REVIEW.md](SECURITY_REVI
 
 Nghiệp vụ (các lỗi hóa đơn và quản lý căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md)):
 
-- Dashboard cư dân dùng số liệu ghi cứng (T42). Nút "thanh toán" và "thêm dịch vụ" ở đó chỉ là giả lập, không gửi request.
+- Cổng cư dân chỉ đọc: không có thanh toán trực tuyến, không tự đăng ký dịch vụ hay xe ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
 - `views/residents/detail_adminViews.php`, `ApartmentsControllers::updateManagementPrice` không được dùng.
 
 Bảo mật còn lại:

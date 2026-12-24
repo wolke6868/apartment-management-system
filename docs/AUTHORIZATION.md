@@ -8,7 +8,7 @@ Schema chỉ có ba vai trò trong `users.role`. Không có `super_admin`.
 |---|---|
 | `admin` | Toàn hệ thống |
 | `manager` | Các tòa nhà được gán trong bảng `building_managers` (có thể 0, 1 hoặc nhiều) |
-| `resident` | Dashboard và hồ sơ của chính mình |
+| `resident` | Dashboard, hóa đơn, dịch vụ, phương tiện và hồ sơ của chính mình (chỉ đọc) |
 
 Bảng `manager_assignments` không được dùng để xét quyền.
 
@@ -50,6 +50,7 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `users/profile`, `users/change_password` | ✘ | ✔ | ✔ | ✔ | ghi | Luôn là user của session |
 | `dashboard/index` | ✘ | ✔ | ✔ | ✔ | đọc | Theo vai trò |
 | `admin/dashboard` | ✘ | ✘ | ✘ | ✔ | đọc | |
+| `portal/bills`, `portal/bill/{id}` | ✘ | ✔ | ✘ | ✘ | đọc | Chỉ hóa đơn có chủ sở hữu là tài khoản đang đăng nhập; của người khác trả 404. Xem [RESIDENT_PORTAL.md](RESIDENT_PORTAL.md) |
 | `buildings/index`, `add` | ✘ | ✘ | ✘ | ✔ | đọc, ghi, upload | |
 | `buildings/edit/{id}`, `delete/{id}` | ✘ | ✘ | ✘ | ✔ | ghi, upload, xóa | URL; tòa phải tồn tại |
 | `managers/index`, `add` | ✘ | ✘ | ✘ | ✔ | đọc, ghi | |
