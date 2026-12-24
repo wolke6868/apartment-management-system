@@ -1,219 +1,111 @@
-# Môi trường phát triển và test cục bộ
+# Cài đặt và chạy trên máy cục bộ
 
-Chỉ dùng để test trên máy cục bộ. Toàn bộ dữ liệu là giả lập.
+Chỉ dùng để chạy thử và test trên máy của bạn. Toàn bộ dữ liệu là giả lập. Ứng dụng chỉ nghe ở `127.0.0.1`.
 
-## 1. Yêu cầu môi trường
+## 1. Cần có sẵn
 
-| Thành phần | Phiên bản / đường dẫn |
-|---|---|
-| Windows, Windows PowerShell 5.1 | |
-| PHP | 8.2.12, `E:\xampp\php` |
-| Apache | 2.4.58, `E:\xampp\apache` (chỉ dùng binary và module) |
-| MariaDB | 10.4.32, `E:\xampp\mysql\bin` (chỉ dùng binary) |
-
-Không cần cài thêm phần mềm. Không cần bật Apache trong XAMPP Control Panel.
-
-## 2. Đường dẫn
-
-| Nội dung | Đường dẫn |
-|---|---|
-| Project root | `E:\dev\apartment-repo` |
-| Source code | `E:\dev\apartment-repo\app` |
-| Schema, seed | `database\schema.sql`, `database\seed_demo.sql` |
-| Script | `scripts\` |
-| Datadir MariaDB test | `E:\dev\mariadb-test` |
-| Bí mật cục bộ (không commit) | `.local\` |
-| Log, session, PID (không commit) | `.runtime\` |
-
-`.local\` được tạo từ file mẫu trong `config\`:
-
-| File trong `.local\` | File mẫu | Nội dung |
+| Phần mềm | Đã kiểm thử | Ghi chú |
 |---|---|---|
-| `test-root.cnf` | `config\test-root.cnf.example` | Tài khoản quản trị của **instance test** (chỉ script dùng) |
-| `app-db.ini` | `config\app-db.ini.example` | User và mật khẩu database của ứng dụng (không phải root) |
-| `demo-accounts.ini` | `config\demo-accounts.ini.example` | Mật khẩu riêng cho từng tài khoản demo |
+| Windows 10/11, Windows PowerShell 5.1 | Windows 11 | |
+| XAMPP (PHP, Apache, MariaDB) | PHP 8.2.12, Apache 2.4.58, MariaDB 10.4.32 | PHP từ 8.1, có `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `openssl`, Argon2id. Ổ đĩa nào cũng được |
+| Git | | để clone |
+| Microsoft Edge | | chỉ cần cho test trình duyệt |
+
+Script **không cài gì vào hệ thống**, không sửa biến môi trường, không sửa cấu hình XAMPP, không đụng tới MariaDB/MySQL đã cài (port 3306, mật khẩu root của nó). Không cần bật gì trong XAMPP Control Panel: script chỉ mượn file chương trình của XAMPP để chạy một Apache và một MariaDB riêng cho project.
+
+## 2. Clone, setup, chạy
 
 ```powershell
-.\scripts\init-local-config.ps1
+git clone <địa chỉ repository> apartment
+cd apartment
+Set-ExecutionPolicy -Scope Process RemoteSigned   # nếu PowerShell chặn script; chỉ áp dụng cho cửa sổ này
+.\scripts\setup-local.ps1
 ```
 
-Script tạo các file còn thiếu với mật khẩu ngẫu nhiên, không ghi đè file đã có. Có thể tự chép file mẫu và thay `CHANGE_ME` (mật khẩu chỉ gồm chữ và số).
-
-Nếu `demo-accounts.ini` còn ở dạng cũ (một khóa `password`), sao lưu rồi xóa nó và chạy lại script. `app-defaults.ini` không còn được dùng.
-
-Ứng dụng không có mật khẩu dự phòng: thiếu `app-db.ini` thì trả HTTP 500 với thông báo chung, chi tiết nằm trong log PHP.
-
-> **Đường dẫn cố định:** script và cấu hình giả định project ở `E:\dev\apartment-repo`, XAMPP ở `E:\xampp`, datadir test ở `E:\dev\mariadb-test`. Ở máy khác, sửa `scripts\common.ps1`, `scripts\mariadb-test.ini`, `scripts\httpd-test.conf`.
-## 3. Khởi động và dừng
-
-Chạy trong PowerShell tại project root:
-
-```powershell
-.\scripts\start-db.ps1     # MariaDB test, 127.0.0.1:3307
-.\scripts\start-web.ps1    # Apache test, 127.0.0.1:8088
-
-.\scripts\stop-web.ps1
-.\scripts\stop-db.ps1
-```
-
-Nếu PowerShell chặn script, chạy `Set-ExecutionPolicy -Scope Process RemoteSigned` trong cửa sổ đó.
-
-`stop-db.ps1` chỉ dừng khi PID, file cấu hình, port 3307 và datadir đều đúng là instance test. Service `mysql` (port 3306) không bị đụng tới. Không tắt `mysqld` bằng Task Manager.
-
-**Không khởi động `mysqld.exe` bằng `Start-Process` trực tiếp.** Khi thiếu stdin/stdout/stderr, bảng hệ thống Aria bị hỏng (`Bad file descriptor`, `Index for table ... is corrupt`). Luôn dùng `start-db.ps1`.
-
-## 4. Truy cập
-
-URL: <http://127.0.0.1:8088/Apartment/users/login>
-
-| Vai trò | Email | Phạm vi |
+| Tham số | Khi nào dùng | Mặc định |
 |---|---|---|
-| admin | `admin@example.test` | Toàn bộ |
-| manager | `manager.a@example.test` | Demo Tower A |
-| manager | `manager.b@example.test` | Demo Tower B |
-| resident | `resident1@example.test`, `resident2@example.test` | Tower A |
-| resident | `resident3@example.test` | Tower B |
+| `-XamppRoot D:\xampp` | XAMPP không được tự tìm thấy | `\xampp` đầu tiên trên các ổ đĩa |
+| `-DbPort 3308` | port database đã bị chiếm | 3307 |
+| `-WebPort 8089` | port web đã bị chiếm | 8088 |
+| `-DataDir D:\data\apartment` | muốn để database chỗ khác | `.data\mariadb` trong project |
+| `-NoStart` | chỉ chuẩn bị, chưa mở web | |
 
-Mật khẩu của từng tài khoản nằm trong `.local\demo-accounts.ini` (`admin`, `manager_a`, `manager_b`, `resident1`–`resident3`). Xác thực và phiên: xem [AUTHENTICATION.md](AUTHENTICATION.md).
+Setup lần lượt: kiểm tra phần mềm và port → tạo cấu hình riêng với mật khẩu ngẫu nhiên → khởi tạo database riêng → import schema → nạp dữ liệu demo → tạo thư mục ảnh → mở web và in địa chỉ.
 
-> **Cảnh báo khi dùng trình duyệt:** các trang vẫn tải tài nguyên ngoài (jsDelivr, Google Fonts, cdnjs, DataTables, jQuery, picsum, freepik, via.placeholder, provinces.open-api.vn). Muốn chạy hoàn toàn cục bộ thì chặn request ngoài trước khi mở ứng dụng.
+Chạy lại được: không ghi đè cấu hình, không xóa database, không nạp lại dữ liệu khi đã có tài khoản.
 
-**Thanh toán:** bản demo không cấu hình thanh toán. Không có tài khoản ngân hàng và không tạo mã QR.
-## 5. Cấu hình database
+## 3. Đăng nhập
 
-File `app\vanvo\config\config.php`:
+Địa chỉ mặc định: <http://127.0.0.1:8088/Apartment/users/login>
 
-- `DB_HOST` = `127.0.0.1;port=3307`. `Database.php` ghép chuỗi này vào DSN PDO.
-- `DB_NAME` = `apartment_test`.
-- `DB_USER`, `DB_PASS`: đọc từ `.local\app-db.ini`.
-- `URLROOT` = `http://127.0.0.1:8088/Apartment`.
+| Vai trò | Email | Khóa trong `.local\demo-accounts.ini` |
+|---|---|---|
+| admin | `admin@example.test` | `admin` |
+| manager (Demo Tower A / B) | `manager.a@example.test`, `manager.b@example.test` | `manager_a`, `manager_b` |
+| resident (Tower A, A, B) | `resident1@example.test` … `resident3@example.test` | `resident1` … `resident3` |
 
-User ứng dụng chỉ có `SELECT, INSERT, UPDATE, DELETE` trên `apartment_test`.
+Mật khẩu được sinh riêng trên máy bạn, nằm trong `.local\demo-accounts.ini`. Mở file để xem; đừng commit hay gửi đi. Xác thực và phiên: [AUTHENTICATION.md](AUTHENTICATION.md).
 
-## 6. Kiểm tra port và database đang dùng
+Bản demo không cấu hình thanh toán: không có tài khoản ngân hàng và không tạo mã QR.
 
-```powershell
-E:\xampp\php\php.exe scripts\check-db.php
-Get-NetTCPConnection -State Listen | ? LocalPort -in 3306,3307,8088
-```
-
-`check-db.php` phải in `db: apartment_test`, `port: 3307`, datadir `E:\dev\mariadb-test\` và `OK`.
-
-Không dựa vào dòng "kết nối thành công" ở trang chủ.
-
-## 7. Import schema và nạp seed
+## 4. Dừng và chạy lại
 
 ```powershell
-.\scripts\setup-db.ps1   # tạo database, user; import schema nếu database đang trống
-.\scripts\seed-db.ps1    # nạp lại dữ liệu demo (thay toàn bộ dòng trong apartment_test)
+.\scripts\stop-local.ps1     # dừng đúng Apache và MariaDB của project này
+.\scripts\start-local.ps1    # mở lại
 ```
 
-Cả hai script từ chối chạy nếu server không phải instance test. Tháng của hóa đơn và chỉ số nước tính theo ngày nạp seed, nên sang tháng mới cần nạp lại.
+Server không tự chạy lại sau khi khởi động lại máy. Không tắt `mysqld` bằng Task Manager, và không tự khởi động `mysqld.exe` bằng `Start-Process`: thiếu stdin/stdout/stderr thì bảng hệ thống bị hỏng.
 
-Database đã có từ trước được nâng cấp bằng migration (sao lưu trước):
+## 5. Test
 
 ```powershell
-.\scripts\migrate-db.ps1
+.\scripts\test-all.ps1 -Quick   # lint + smoke
+.\scripts\test-all.ps1          # toàn bộ; THAY toàn bộ dữ liệu demo
 ```
 
-Migration 002 buộc mọi tài khoản còn dùng MD5 (kể cả admin) phải cấp lại mật khẩu; khôi phục admin:
+Chi tiết: [TESTING.md](TESTING.md).
 
-```powershell
-E:\xampp\php\php.exe scripts\reset-password.php <email admin>
-```
+## 6. Cấu hình
 
-Migration 005 (chủ sở hữu hóa đơn) dừng lại nếu có hóa đơn trỏ tới căn hộ không còn tồn tại; xem [database/migrations/README.md](../database/migrations/README.md).
+| Nơi | Nội dung | Commit? |
+|---|---|---|
+| `config\*.example` | mẫu cấu hình | có |
+| `.local\env.ini` | đường dẫn XAMPP, port, datadir (xem `config\env.ini.example`) | không |
+| `.local\test-root.cnf` | tài khoản quản trị của **database riêng** (chỉ script dùng) | không |
+| `.local\app-db.ini` | user database của ứng dụng (chỉ `SELECT, INSERT, UPDATE, DELETE`) | không |
+| `.local\demo-accounts.ini` | mật khẩu tài khoản demo | không |
+| `.local\media\` | ảnh upload (đổi bằng `.local\media.ini`) | không |
+| `.data\mariadb\` | file database (hoặc `db_datadir`) | không |
+| `.runtime\` | log, session, file tạm, cấu hình server sinh ra từ `scripts\templates\` | không |
 
-Database mới chỉ cần `schema.sql`. `seed-db.ps1` cần `php` trong `PATH` để băm mật khẩu demo.
+Ứng dụng đọc `db_port` và `web_port` từ `.local\env.ini`; database luôn là `apartment_test` trên `127.0.0.1`, `URLROOT` là `http://127.0.0.1:<web_port>/Apartment`. Thiếu `app-db.ini` thì trả HTTP 500 với thông báo chung, chi tiết trong log PHP.
 
-### Dựng lại từ đầu
+**Lớp bảo vệ database của bạn:** script và ứng dụng từ chối port 3306; script từ chối datadir nằm trong XAMPP; trước mỗi thao tác quản trị, server đang trả lời phải đúng port, đúng datadir, và datadir phải có file `.apartment-instance` ghi đúng đường dẫn của bản clone này.
 
-Chỉ cần khi `E:\dev\mariadb-test` chưa tồn tại:
+## 7. Sự cố thường gặp
 
-1. `.\scripts\init-local-config.ps1`
-2. `E:\xampp\mysql\bin\mysql_install_db.exe --datadir=E:\dev\mariadb-test --port=3307 --password=<mật khẩu trong .local\test-root.cnf>` (không dùng `--service`).
-3. `start-db.ps1` → `setup-db.ps1` → `seed-db.ps1`.
-## 8. Smoke test
-
-```powershell
-.\scripts\smoke-test.ps1
-```
-
-Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42). Sau khi sửa nghiệp vụ (2026-12-24): 39 PASS, 1 FAIL (T42: dashboard cư dân chưa hoàn thiện). Sau cổng cư dân (2026-12-24): 40 PASS, 0 FAIL; T42 kiểm tra tổng chưa thanh toán của chính cư dân.
-
-Cổng cư dân: `.\scripts\test-resident-portal.ps1` và `.\scripts\test-browser-resident.ps1` ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
-
-```powershell
-.\scripts\test-authorization.ps1
-```
-
-Test phân quyền, xem [AUTHORIZATION.md](AUTHORIZATION.md) (gồm cả hai bộ test khác). Script này **nạp lại seed** trước và sau khi chạy.
-
-```powershell
-.\scripts\test-authentication.ps1
-```
-
-Test xác thực và phiên, xem [AUTHENTICATION.md](AUTHENTICATION.md). Cũng **nạp lại seed**.
-
-```powershell
-.\scripts\verify-sanitization.ps1
-```
-
-Kiểm tra không còn thông tin ngân hàng, mật khẩu hay hash trên giao diện, tài khoản mới có mật khẩu tạm riêng, và lỗi cấu hình không lộ thông tin. Script tạo hai tài khoản tạm rồi **nạp lại seed**, và đổi tạm `.local\app-db.ini` rồi khôi phục.
-
-```powershell
-.\scripts\test-upload-security.ps1
-```
-
-Test upload, ảnh riêng tư và CSV, xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Cũng **nạp lại seed**.
-
-```powershell
-.\scripts\test-browser-forms.ps1
-E:\xampp\php\php.exe scripts\check-media-storage.php
-```
-
-Test form trên Edge headless (chỉ `127.0.0.1`) và kiểm tra media chỉ đọc.
-
-```powershell
-.\scripts\test-csrf.ps1
-.\scripts\test-xss.ps1
-.\scripts\test-sql-input.ps1
-.\scripts\test-browser-security.ps1
-```
-
-Test method, CSRF, XSS và header, xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Cả bốn **nạp lại seed**. Thư viện frontend nằm trong `app\public\vendor\`, không cần Internet: [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md). Tổng kết bảo mật: [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
-
-**Giới hạn của Apache test:** `display_errors` tắt (xem lỗi trong `.runtime\logs\php-error.log`), `upload_max_filesize` 5M, `post_max_size` 8M, vượt thì HTTP 413. Sau khi đổi `httpd-test.conf` phải khởi động lại Apache test. Chi tiết, sao lưu và khôi phục media: [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md).
-
-Ảnh upload được lưu ở `.local\media\` (đổi bằng `.local\media.ini`, mẫu `config\media.ini.example`). Sao lưu thư mục này cùng với database. PHP cần extension `fileinfo`, `gd`, `exif`.
-
-Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\check-orphan-accounts.php`. Quy trình xử lý và cấp tài khoản cư dân: [AUTHENTICATION.md](AUTHENTICATION.md).
-
-## 9. Log
-
-| Log | Đường dẫn |
+| Triệu chứng | Cách xử lý |
 |---|---|
-| PHP | `.runtime\logs\php-error.log` |
-| Apache | `.runtime\logs\apache-error.log`, `apache-access.log` |
-| MariaDB test | `E:\dev\mariadb-test\mariadb-test.err`, `.runtime\logs\mysqld-console.log` |
-| Sự kiện MariaDB | Windows Event Viewer → Application, nguồn `MariaDB` |
+| `Port … is used by another program` | chọn port khác trong `.local\env.ini`; nếu đổi `db_port` thì sửa cả dòng `port=` trong `.local\test-root.cnf`; chạy lại setup |
+| XAMPP ở ổ khác, không tìm thấy | `-XamppRoot <thư mục>`, hoặc `xampp_root` trong `.local\env.ini` |
+| Chuyển thư mục project sang chỗ khác | dừng server trước; sửa đường dẫn trong `<datadir>\.apartment-instance` |
+| Database tạo trước khi có file đánh dấu | tạo `<datadir>\.apartment-instance`, nội dung là đường dẫn đầy đủ của project |
+| Muốn dữ liệu demo như mới | `.\scripts\seed-db.ps1` (thay toàn bộ dòng trong database của project) |
+| Trang lỗi | xem `.runtime\logs\php-error.log`, `apache-error.log`; database: `<datadir>\mariadb-test.err` |
 
-### Nâng cấp database test đã có (migration 004)
+Kiểm tra ứng dụng đang nối database nào: `php scripts\check-db.php` (dùng `php.exe` trong thư mục XAMPP nếu `php` không có trong `PATH`).
 
-Database tạo trước PROMPT 011B cần sao lưu rồi chạy `.\scripts\migrate-db.ps1`; cài mới bằng `schema.sql` đã có sẵn.
-Dữ liệu demo (`seed-db.ps1`) có hóa đơn đã phát hành (kỳ này và kỳ trước), đã thu và hóa đơn cũ cần xác minh.
+## 8. Nâng cấp database đã có
 
-## 10. Lỗi đã biết của ứng dụng (chưa sửa)
+Database mới chỉ cần `schema.sql` (setup tự làm). Database cũ: sao lưu rồi chạy `.\scripts\migrate-db.ps1`; xem [database/migrations/README.md](../database/migrations/README.md). Migration 002 buộc tài khoản còn dùng MD5 phải cấp lại mật khẩu (`php scripts\reset-password.php <email admin>`); migration 005 dừng nếu có hóa đơn trỏ tới căn hộ không còn tồn tại.
 
-Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION.md](AUTHORIZATION.md).
+Tháng của hóa đơn và chỉ số nước demo tính theo ngày nạp seed, nên sang tháng mới cần nạp lại.
 
-- Dashboard cư dân hiển thị dữ liệu ghi cứng, không đọc database.
-- `HomeControllers` không tự kiểm tra kết nối; thông báo "thành công" chỉ có nghĩa là trang không dừng vì lỗi.
+## 9. Giới hạn
 
-## 11. Giới hạn của môi trường test
-
-- Schema lấy từ dump cũ, **chưa đối chiếu** với database đang chạy trên port 3306.
-- PHP dùng `php.ini` của XAMPP, với log, session, thư mục tạm chuyển vào `.runtime\` và `allow_url_fopen=Off`.
-- Apache test chỉ nạp các module cần cho ứng dụng, có thể ít hơn Apache XAMPP.
-- Test trình duyệt kiểm tra hành vi (JavaScript, form, upload, CSV), không kiểm tra bố cục giao diện. Nghiệp vụ được test bằng `scripts/test-billing.ps1` và `scripts/test-business-logic.ps1` (cũng nạp lại seed), xem [BILLING_LOGIC.md](BILLING_LOGIC.md).
-- Server không tự chạy lại sau khi khởi động lại máy.
+- Môi trường cục bộ, HTTP, không phải cấu hình triển khai thật. Xem [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+- Đường dẫn URL cố định là `/Apartment` (`app\.htaccess`).
+- PHP dùng `php.ini` của XAMPP; log, session, thư mục tạm chuyển vào `.runtime\`, `allow_url_fopen=Off`, `display_errors=Off`, `upload_max_filesize=5M`, `post_max_size=8M`.
+- Schema lấy từ dump cũ của hệ thống gốc, chưa đối chiếu với database đang vận hành nào.
+- Thư viện frontend nằm trong `app\public\vendor\`, không cần Internet: [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md).

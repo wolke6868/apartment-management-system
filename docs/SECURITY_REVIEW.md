@@ -89,7 +89,7 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 
 1. Web root chỉ là `app/`. Không đặt cả repository dưới web root: `.local/`, `database/`, `config/`, `docs/` phải ở ngoài.
 2. HTTPS, cookie `Secure`, HSTS; đặt đúng `URLROOT`.
-3. Cấu hình PHP tương đương `scripts/httpd-test.conf` (giới hạn upload, log lỗi, không hiển thị lỗi); theo dõi log.
+3. Cấu hình PHP tương đương `scripts/templates/httpd.conf.template` (giới hạn upload, log lỗi, không hiển thị lỗi); theo dõi log.
 4. Nếu có reverse proxy: cấu hình proxy tin cậy trước khi dùng giới hạn đăng nhập.
 5. Mật khẩu database riêng, quyền tối thiểu; kế hoạch sao lưu database và kho ảnh cùng thời điểm.
 6. Migration database theo [AUTHENTICATION.md](AUTHENTICATION.md), sau khi đối chiếu schema thật.

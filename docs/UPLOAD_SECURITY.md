@@ -122,7 +122,7 @@ Trang import của manager, file mẫu tải về và các form đã được ki
 
 ## 9. Giới hạn request và lỗi PHP
 
-Cấu hình của **Apache test** (`scripts\httpd-test.conf`; không sửa XAMPP):
+Cấu hình của **Apache test** (`scripts\templates\httpd.conf.template`; không sửa XAMPP):
 
 | Thiết lập | Giá trị |
 |---|---|
@@ -141,7 +141,7 @@ Cấu hình của **Apache test** (`scripts\httpd-test.conf`; không sửa XAMPP
 Tiến trình có thể dừng giữa lúc lưu file và cập nhật database. Kiểm tra bằng:
 
 ```powershell
-E:\xampp\php\php.exe scripts\check-media-storage.php
+php scripts\check-media-storage.php
 ```
 
 Script **chỉ đọc**: không xóa, không sửa, không tạo thư mục, không in nội dung file. Nó báo file không được tham chiếu, bản ghi trỏ tới file không tồn tại, mục lạ trong kho (chỉ đếm), và liệt kê id còn tên file kiểu cũ. Mã thoát: 0 nhất quán, 1 có phát hiện, 2 không chạy được.
@@ -155,7 +155,7 @@ Database và `<MEDIA_ROOT>` phải được sao lưu **cùng thời điểm** (t
 ```powershell
 $b = "<thư mục sao lưu mới, ngoài web root và ngoài Git>"
 New-Item -ItemType Directory -Force $b | Out-Null
-E:\xampp\mysql\bin\mysqldump.exe --defaults-file=.local\test-root.cnf --single-transaction --result-file="$b\db.sql" apartment_test
+& "<XAMPP>\mysql\bin\mysqldump.exe" --defaults-file=.local\test-root.cnf --single-transaction --result-file="$b\db.sql" apartment_test
 Copy-Item .local\media "$b\media" -Recurse
 ```
 

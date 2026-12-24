@@ -136,7 +136,7 @@ form-action 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'
 - **Không chặn:** mã inline bị chèn vào trang, vì còn `'unsafe-inline'`. CSP này **không phải** lớp chống XSS; lớp đó vẫn là escape khi xuất (mục 5, 6).
 - `'self'` tính theo địa chỉ đang mở. Tài nguyên được ghép từ `URLROOT`, nên phải truy cập đúng host trong `URLROOT` (`127.0.0.1`, không phải `localhost`).
 
-Nonce không dùng được lúc này: view còn nhiều handler `on...=` và `style=` inline, nonce không áp dụng cho chúng. Lộ trình (đề xuất cho nhiệm vụ 013):
+Nonce không dùng được lúc này: view còn nhiều handler `on...=` và `style=` inline, nonce không áp dụng cho chúng. Đã đánh giá ở PROMPT 013 và **hoãn**: view còn 27 khối `<script>`, 99 handler `on...=`, 28 khối `<style>` và khoảng 890 thuộc tính `style=`; bỏ `'unsafe-inline'` là viết lại phần lớn giao diện. Lộ trình:
 
 1. Chuyển `<script>` inline ra file `.js`, thay `on...=` bằng `addEventListener`.
 2. Thử `Content-Security-Policy-Report-Only` với `script-src 'self'` (không gửi report ra ngoài).
@@ -163,7 +163,6 @@ Cả bốn **nạp lại seed**. Kết quả: [SECURITY_REVIEW.md](SECURITY_REVI
 Nghiệp vụ (các lỗi hóa đơn và quản lý căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md)):
 
 - Cổng cư dân chỉ đọc: không có thanh toán trực tuyến, không tự đăng ký dịch vụ hay xe ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
-- `views/residents/detail_adminViews.php`, `ApartmentsControllers::updateManagementPrice` không được dùng.
 
 Bảo mật còn lại:
 
