@@ -6,7 +6,7 @@ $root = dirname(__DIR__);
 require $root . '/app/vanvo/config/config.php';
 require $root . '/app/vanvo/config/Database.php';
 require $root . '/app/vanvo/services/BillingService.php';
-if (DB_NAME !== 'apartment_test' || strpos(DB_HOST, 'port=3307') === false) exit("Refusing: not the test database\n");
+if (DB_NAME !== 'apartment_test' || strpos(DB_HOST, 'port=3306') !== false) exit("Refusing: not the test database\n");
 
 function check($case, $expected, $actual) {
     echo ($expected === $actual ? 'PASS' : 'FAIL'), "\t$case\texpected ", json_encode($expected), ', got ', json_encode($actual), "\n";

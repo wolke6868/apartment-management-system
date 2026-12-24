@@ -140,6 +140,9 @@ try {
     Check 'assign' 'occupied room through the list form -> refused' ((Get-Sum) -eq $before)
     $null = Send-Post $mgr '/residents/assign/1' (Resident-Form 'Test New' '0000000091' 'TEST00000091' @{ action_type = 'manual_create' })
     Check 'assign' 'new resident for an occupied room -> nothing created' ((Get-Sum) -eq $before)
+    foreach ($w in $admin, $mgr) {
+        Check 'assign' "$($w.Name): the assign page opens with its forms" ((Body $w '/residents/assign/3') -match 'name="action_type" value="manual_create"')
+    }
     Sql "UPDATE apartments SET status='maintenance' WHERE id=3"
     $before = Get-Sum
     $null = Send-Post $mgr '/residents/assign_direct' @{ apartment_id = 3; resident_id = 90 }

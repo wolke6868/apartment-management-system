@@ -93,7 +93,7 @@ Mã kiểm tra MD5 vẫn còn cho trường hợp người vận hành đã xác
 Sau migration, admin cũ phải được cấp lại mật khẩu từ máy chủ:
 
 ```powershell
-E:\xampp\php\php.exe scripts\reset-password.php <email admin>
+php scripts\reset-password.php <email admin>
 ```
 
 - Chỉ chạy được từ dòng lệnh, chỉ cho tài khoản admin; `scripts\` nằm ngoài thư mục web.
@@ -116,7 +116,7 @@ Tài khoản `resident` không có hồ sơ trong `residents`, thường do hồ
 Phát hiện (chỉ đọc, chỉ in ID và trạng thái):
 
 ```powershell
-E:\xampp\php\php.exe scripts\check-orphan-accounts.php
+php scripts\check-orphan-accounts.php
 ```
 
 Xử lý thủ công, sau khi đã xác minh danh tính ngoài hệ thống. Cần quyền quản trị database, **sao lưu trước**:

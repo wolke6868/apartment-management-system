@@ -84,7 +84,7 @@ try {
     Check 'wrong DB password : generic 500, no user/host/SQLSTATE' ($r.Status -eq 500 -and $r.Body -notmatch 'apt_test_app|127\.0\.0\.1|SQLSTATE|Access denied|wrong0password')
     [IO.File]::WriteAllText($ini, "user=apt_test_app`r`n")
     $r = Send-Http (New-Object Net.CookieContainer) '/users/login'
-    Check 'missing setting : generic 500, no path' ($r.Status -eq 500 -and $r.Body -match 'not configured' -and $r.Body -notmatch 'E:\\|apt_test_app')
+    Check 'missing setting : generic 500, no path' ($r.Status -eq 500 -and $r.Body -match 'not configured' -and $r.Body -notmatch ($Repo.Substring(0, 2) + '\\|apt_test_app'))
 }
 finally { [IO.File]::WriteAllBytes($ini, $orig) }
 Check 'configuration restored' ((Send-Http (New-Object Net.CookieContainer) '/users/login').Status -eq 200)

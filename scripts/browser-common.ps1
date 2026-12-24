@@ -1,8 +1,8 @@
 # Headless Edge over its local debugging port, for the browser tests. Set $Work and $Base before dot-sourcing.
 # No host other than 127.0.0.1 can be resolved by the browser. This file is ASCII.
-$Edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+$Edge = Get-Setting 'edge_exe' (@(${env:ProgramFiles(x86)}, $env:ProgramFiles) | ForEach-Object { "$_\Microsoft\Edge\Application\msedge.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1)
 if (-not (Test-Path $Edge)) { 'BLOCKED: Microsoft Edge is not installed'; exit 2 }
-$DebugPort = 9333
+$DebugPort = [int](Get-Setting 'browser_debug_port' 9333)
 if (Get-PortOwner $DebugPort) { throw "port $DebugPort is in use" }
 
 $script:socket = $null

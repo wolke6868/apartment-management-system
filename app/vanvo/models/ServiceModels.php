@@ -42,17 +42,7 @@ class ServiceModels extends Database {
         $this->db->bind(':id', $id);
         return $this->db->execute();
     }
-    // ... (Các code cũ giữ nguyên) ...
 
-    // [MỚI] 6. Lấy danh sách dịch vụ ĐÃ ĐĂNG KÝ của 1 phòng
-    public function getRegisteredServices($room_id) {
-        $this->db->query("SELECT s.*, asv.id as link_id 
-                          FROM services s 
-                          JOIN apartment_services asv ON s.id = asv.service_id 
-                          WHERE asv.apartment_id = :rid");
-        $this->db->bind(':rid', $room_id);
-        return $this->db->resultSet();
-    }
 
     // [MỚI] 7. Cập nhật dịch vụ cho phòng (Xóa hết cũ -> Thêm mới những cái được tick)
     public function updateRoomServices($room_id, $selected_services) {
@@ -81,12 +71,5 @@ class ServiceModels extends Database {
             return false;
         }
     }
-// Thêm vào ServiceModels.php
-public function updatePriceOnly($id, $price) {
-    $this->db->query("UPDATE services SET price = :p WHERE id = :id");
-    $this->db->bind(':id', $id);
-    $this->db->bind(':p', $price);
-    return $this->db->execute();
-}
-    
+
 }

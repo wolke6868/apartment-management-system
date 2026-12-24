@@ -90,25 +90,6 @@ class ResidentModels extends Database {
         return $this->db->execute();
     }
 
-    // Alias cho linkResidentToBuilding để khớp với một số logic cũ nếu có gọi nhầm
-    public function addResidentToBuilding($user_id, $building_id) {
-        // Hàm này xử lý dựa trên UserID (nếu Controller gọi theo UserID)
-        // Tìm resident ID trước
-        $this->db->query("SELECT id FROM residents WHERE user_id = :uid");
-        $this->db->bind(':uid', $user_id);
-        $res = $this->db->single();
-        if($res) {
-            return $this->linkResidentToBuilding($res->id, $building_id);
-        }
-        return false;
-    }
-
-    // 6. Lấy thông tin chi tiết
-    public function getResidentById($id) {
-        $this->db->query("SELECT * FROM residents WHERE id = :id");
-        $this->db->bind(':id', $id);
-        return $this->db->single();
-    }
 
     /** Held until the transaction ends; a bill cannot be issued to the profile meanwhile. */
     public function lockResident($id) {
@@ -137,12 +118,6 @@ class ResidentModels extends Database {
         $this->db->query("DELETE FROM residents WHERE id = :id");
         $this->db->bind(':id', $id);
         return $this->db->execute();
-    }
-    
-    // 9. Lấy tất cả (cho quyền Admin xem tổng)
-    public function getAllResidents() {
-        $this->db->query("SELECT * FROM residents ORDER BY created_at DESC");
-        return $this->db->resultSet();
     }
 }
 ?>

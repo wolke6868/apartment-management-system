@@ -1,8 +1,7 @@
 # Creates the .local files from config/*.example with random passwords.
 # Existing files are never overwritten. Passwords are not printed.
-$ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent $PSScriptRoot
-New-Item -ItemType Directory -Force "$repo\.local" | Out-Null
+. "$PSScriptRoot\common.ps1"
+New-Item -ItemType Directory -Force "$Repo\.local" | Out-Null
 
 function New-Secret {
     $bytes = New-Object byte[] 48
@@ -11,10 +10,12 @@ function New-Secret {
 }
 
 foreach ($name in 'test-root.cnf', 'app-db.ini', 'demo-accounts.ini') {
-    $target = "$repo\.local\$name"
+    $target = "$Repo\.local\$name"
     if (Test-Path $target) { Write-Output "keep    .local\$name"; continue }
-    $lines = Get-Content "$repo\config\$name.example" | ForEach-Object {
-        if ($_ -match 'CHANGE_ME') { $_ -replace 'CHANGE_ME', (New-Secret) } else { $_ }
+    $lines = Get-Content "$Repo\config\$name.example" | ForEach-Object {
+        if ($_ -match 'CHANGE_ME') { $_ -replace 'CHANGE_ME', (New-Secret) }
+        elseif ($name -eq 'test-root.cnf' -and $_ -match '^port=') { "port=$DbPort" }
+        else { $_ }
     }
     [IO.File]::WriteAllLines($target, [string[]]$lines)
     Write-Output "created .local\$name"
