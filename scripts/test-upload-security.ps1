@@ -6,13 +6,13 @@
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Php = 'E:\xampp\php\php.exe'
+$Php = $PhpExe
 $Fix = "$Repo\.runtime\upload-fixtures"
 $Media = "$Repo\.local\media"
 if (Test-Path "$Repo\.local\media.ini") { throw 'this test expects the default media root (no .local\media.ini)' }
 $Results = New-Object System.Collections.Generic.List[object]
 $Utf8 = New-Object Text.UTF8Encoding $false
-$PhpErr = '(<b>)?(Fatal error|Parse error|Warning|Notice|Deprecated)(</b>)?:\s|Uncaught |SQLSTATE|E:\\|E:/dev'
+$PhpErr = '(<b>)?(Fatal error|Parse error|Warning|Notice|Deprecated)(</b>)?:\s|Uncaught |SQLSTATE|' + [regex]::Escape($Repo) + '|' + [regex]::Escape($Repo.Replace('\', '/')) + '|' + [regex]::Escape($XamppRoot)
 
 $FlashShown = 'msg-flash-modal|var msg = "'
 function Add-Result($Group, $Name, [bool]$Ok, $Detail = '') {
@@ -153,7 +153,7 @@ try {
 
     $r = Send-Http $res1 '/media/avatar/4'
     Add-Result $g 'endpoint returns the stored bytes with the right type' ($r.Status -eq 200 -and $r.Type -eq 'image/png' -and (Same-Bytes $r.Bytes ([IO.File]::ReadAllBytes("$Media\avatars\$av4")))) "$($r.Status) $($r.Type)"
-    Add-Result $g 'endpoint headers: nosniff, private no-store, no path' ($r.Headers['X-Content-Type-Options'] -eq 'nosniff' -and $r.Headers['Cache-Control'] -eq 'private, no-store' -and $r.Headers['Content-Disposition'] -eq 'inline' -and ($r.Headers.ToString()) -cnotmatch 'media[\\/]|E:[\\/]') $r.Headers['Cache-Control']
+    Add-Result $g 'endpoint headers: nosniff, private no-store, no path' ($r.Headers['X-Content-Type-Options'] -eq 'nosniff' -and $r.Headers['Cache-Control'] -eq 'private, no-store' -and $r.Headers['Content-Disposition'] -eq 'inline' -and ($r.Headers.ToString()) -cnotmatch ('media[\\/]|' + $Repo.Substring(0, 2) + '[\\/]')) $r.Headers['Cache-Control']
     $pages = (Send-Http $res1 '/users/profile').Body -match '/media/avatar/4"' -and (Send-Http $mgrA '/dashboard').Body -match '/media/building/1' -and
              (Send-Http $mgrA '/dashboard').Body -match '/media/avatar/2"' -and (Send-Http $admin '/buildings/edit/1').Body -match '/media/building/1"' -and
              (Send-Http $admin '/managers/edit/2').Body -match '/media/avatar/2"'

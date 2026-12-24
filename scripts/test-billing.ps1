@@ -76,7 +76,7 @@ try {
     $mgr = New-User 'manager A' 'manager.a@example.test'
 
     # ------------------------------------------------------------ pure calculations and periods
-    foreach ($line in & 'E:\xampp\php\php.exe' "$PSScriptRoot\test-billing-units.php") {
+    foreach ($line in & $PhpExe "$PSScriptRoot\test-billing-units.php") {
         $part = $line -split "`t"
         if ($part.Count -lt 3) { Check 'units' "unexpected output: $line" $false; continue }
         Check 'units' $part[1] ($part[0] -eq 'PASS') $part[2]

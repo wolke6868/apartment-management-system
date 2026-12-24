@@ -81,7 +81,7 @@ class ResidentsControllers extends Controller {
             }
         }
         $data = ['apartment' => $apartment, 'waiting_list' => $waiting_list];
-        $this->view('residents/assign_manager', $data);
+        $this->view(Auth::isAdmin() ? 'residents/assign' : 'residents/assign_manager', $data);
     }
 
     // [Action] Gán trực tiếp từ Popup trang Index

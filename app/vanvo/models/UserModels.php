@@ -6,12 +6,6 @@ class UserModels {
         $this->db = new Database();
     }
 
-    // 1. Tìm user bằng Email
-    public function findUserByEmail($email) {
-        $this->db->query("SELECT * FROM users WHERE email = :email");
-        $this->db->bind(':email', $email);
-        return $this->db->single();
-    }
 
     // 2. Tìm user bằng Số điện thoại
     public function findUserByPhone($phone) {

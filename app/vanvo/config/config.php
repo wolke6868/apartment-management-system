@@ -23,10 +23,22 @@ function loadLocalConfig($file, array $keys) {
     return $values;
 }
 
+// Ports of this project's own instances (.local/env.ini, optional). The database and the web server are
+// always on 127.0.0.1, and 3306 is refused so the application never reaches the installed MariaDB/MySQL.
+$localEnvFile = dirname(__DIR__, 3) . '/.local/env.ini';
+$localEnv = is_file($localEnvFile) ? (@parse_ini_file($localEnvFile) ?: []) : [];
+$dbPort = (int) ($localEnv['db_port'] ?? 3307);
+$webPort = (int) ($localEnv['web_port'] ?? 8088);
+if ($dbPort === 3306 || $dbPort < 1024 || $dbPort > 65535 || $webPort < 1024 || $webPort > 65535) {
+    error_log('Local configuration: db_port or web_port in .local/env.ini is not allowed');
+    http_response_code(500);
+    exit('Application is not configured. See docs/LOCAL_DEVELOPMENT.md.');
+}
+
 // DB Params
 // The port is appended to DB_HOST because Database.php builds "mysql:host=<DB_HOST>;dbname=<DB_NAME>".
 $localDb = loadLocalConfig('app-db.ini', ['user', 'password']);
-define('DB_HOST', '127.0.0.1;port=3307');
+define('DB_HOST', '127.0.0.1;port=' . $dbPort);
 define('DB_USER', $localDb['user']);
 define('DB_PASS', $localDb['password']);
 define('DB_NAME', 'apartment_test');
@@ -48,7 +60,8 @@ unset($localMedia);
 define('APPROOT', dirname(dirname(__FILE__)));
 
 // URL Root (Đường dẫn trình duyệt)
-define('URLROOT', 'http://127.0.0.1:8088/Apartment');
+define('URLROOT', 'http://127.0.0.1:' . $webPort . '/Apartment');
+unset($localEnvFile, $localEnv, $dbPort, $webPort);
 
 // Site Name
 define('SITENAME', 'Hệ thống Quản lý Chung cư');

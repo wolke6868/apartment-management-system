@@ -41,9 +41,11 @@
 
                 <?php endif; ?>
 
-                <a href="<?php echo URLROOT; ?>/apartments">
-                    <i class="fas fa-door-open"></i> Căn hộ
-                </a>
+                <?php if ($role != 'resident'): ?>
+                    <a href="<?php echo URLROOT; ?>/apartments">
+                        <i class="fas fa-door-open"></i> Căn hộ
+                    </a>
+                <?php endif; ?>
 
                 <div class="user-info">
                     <span style="margin-right: 15px;">

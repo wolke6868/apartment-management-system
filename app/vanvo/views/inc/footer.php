@@ -1,6 +1,5 @@
 </div> <footer class="main-footer" style="text-align: center; padding: 20px; margin-top: 30px; border-top: 1px solid #eee; color: #777;">
         <p>&copy; <?php echo date('Y'); ?> Hệ thống Quản lý Chung cư Cao cấp</p>
-        <p><a href="#" style="color: #CF4B00;">Trợ giúp</a> | <a href="#" style="color: #CF4B00;">Liên hệ Admin</a></p>
     </footer>
 
     <div id="globalModal" style="display: none; position: fixed; z-index: 99999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center;">

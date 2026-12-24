@@ -6,28 +6,6 @@ class ApartmentModels {
         $this->db = new Database();
     }
 
-    // 1. Lấy tất cả căn hộ (Khớp với tên cột trong DB của bạn)
-    public function getAllApartments() {
-        // Lưu ý: full_room_name và floor_number
-        $sql = "SELECT apartments.*, buildings.name as building_name 
-                FROM apartments 
-                JOIN buildings ON apartments.building_id = buildings.id 
-                ORDER BY apartments.building_id ASC, apartments.floor_number ASC, apartments.full_room_name ASC";
-        $this->db->query($sql);
-        return $this->db->resultSet();
-    }
-
-    // 2. Lấy căn hộ theo Tòa nhà
-    public function getApartmentsByBuilding($building_id) {
-        $sql = "SELECT apartments.*, buildings.name as building_name 
-                FROM apartments 
-                JOIN buildings ON apartments.building_id = buildings.id 
-                WHERE apartments.building_id = :bid
-                ORDER BY apartments.floor_number ASC, apartments.full_room_name ASC";
-        $this->db->query($sql);
-        $this->db->bind(':bid', $building_id);
-        return $this->db->resultSet();
-    }
     // 3. Thêm mới căn hộ
     public function createApartment($data) {
         // CÂU LỆNH SQL CHUẨN THEO ẢNH DATABASE CỦA BẠN:
@@ -64,14 +42,7 @@ class ApartmentModels {
         $this->db->bind(':name', $full_room_name);
         return $this->db->single();
     }
-    // ... (Giữ nguyên các hàm cũ) ...
 
-    // 5. Lấy thông tin 1 căn hộ theo ID (Dùng cho trang Edit & Assign Resident)
-    public function getApartmentById($id) {
-        $this->db->query("SELECT * FROM apartments WHERE id = :id");
-        $this->db->bind(':id', $id);
-        return $this->db->single();
-    }
 
     // 6. Cập nhật thông tin căn hộ
     public function updateApartment($data) {

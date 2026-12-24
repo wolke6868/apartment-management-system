@@ -1,0 +1,14 @@
+# Configuration of the isolated LOCAL instance (not the XAMPP one).
+# Template: scripts/common.ps1 writes .runtime/conf/mariadb.ini from it. Do not edit the generated file.
+[mysqld]
+datadir={{DATADIR}}
+port={{DBPORT}}
+bind-address=127.0.0.1
+skip-name-resolve
+pid-file={{DATADIR}}/mariadb-test.pid
+log-error={{DATADIR}}/mariadb-test.err
+tmpdir={{REPO}}/.runtime/tmp
+local-infile=0
+character-set-server=utf8mb4
+collation-server=utf8mb4_unicode_ci
+innodb_buffer_pool_size=64M

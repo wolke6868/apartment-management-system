@@ -6,7 +6,7 @@
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Php = 'E:\xampp\php\php.exe'
+$Php = $PhpExe
 $Work = "$Repo\.runtime\browser-test"
 . "$PSScriptRoot\browser-common.ps1"
 $Fix = "$Work\fixtures"

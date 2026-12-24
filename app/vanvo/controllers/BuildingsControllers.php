@@ -45,7 +45,8 @@ class BuildingsControllers extends Controller {
                     // Thành công -> Quay về danh sách
                     header('location: ' . URLROOT . '/buildings');
                 } else {
-                    die('Lỗi hệ thống');
+                    flash('msg_flash', 'Lỗi: chưa thêm được tòa nhà. Vui lòng thử lại.', 'error');
+                    header('location: ' . URLROOT . '/buildings');
                 }
             } else {
                 $this->view('buildings/add', $data);

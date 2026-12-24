@@ -367,16 +367,6 @@ class ApartmentsControllers extends Controller {
             'bill' => $bill ?: null
         ]);
     }
-    // Cập nhật giá quản lý cho phòng
-    public function updateManagementPrice($id, $price) {
-        $this->db->query("UPDATE apartments SET management_price = :price WHERE id = :id");
-        
-        // Gán giá trị
-        $this->db->bind(':price', $price);
-        $this->db->bind(':id', $id);
-        
-        // Thực thi
-        return $this->db->execute();
-    }
+
 }
 ?>
