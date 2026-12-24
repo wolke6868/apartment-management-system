@@ -14,7 +14,7 @@ $Results = New-Object System.Collections.Generic.List[object]
 $Utf8 = New-Object Text.UTF8Encoding $false
 $PhpErr = '(<b>)?(Fatal error|Parse error|Warning|Notice|Deprecated)(</b>)?:\s|Uncaught |SQLSTATE|E:\\|E:/dev'
 
-$FlashShown = 'msg-flash-modal|var msg = `'
+$FlashShown = 'msg-flash-modal|var msg = "'
 function Add-Result($Group, $Name, [bool]$Ok, $Detail = '') {
     $Results.Add([pscustomobject]@{ Group = $Group; Test = $Name; Result = $(if ($Ok) { 'PASS' } else { 'FAIL' }); Detail = "$Detail" })
 }

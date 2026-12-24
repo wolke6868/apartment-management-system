@@ -187,7 +187,7 @@ try {
     Deny $g $mgr 'own room, no link: manager denied' "/residents/get_vehicles_json/$rNoLink" $null
     $r = Send-Http $mgr "/residents/get_vehicles_json/$rOne"
     Add-Result $g 'manager 1' 'vehicle with basement in another building is hidden' ($r.Status -eq 200 -and $r.Body -notmatch 'ZZFX-MIXED') $r.Body
-    Deny $g $mgr 'vehicle with basement in another building cannot be deleted' "/residents/delete_vehicle/$mixed" $null '/residents'
+    Deny $g $mgr 'vehicle with basement in another building cannot be deleted' "/residents/delete_vehicle/$mixed" @{} '/residents'
 
     $r = Send-Http $mgr "/apartments/basement?building_id=$b1"
     Add-Result $g 'manager 1' 'basement: unlinked vehicle owner is masked' ($r.Status -eq 200 -and $r.Body -match 'ZZFX-NOLINK' -and $r.Body -notmatch 'ZZFX Column only|0999100005') "status $($r.Status)"
@@ -220,7 +220,7 @@ try {
     Op $g $admin 'assign apartment' '/residents/assign_direct' @{ resident_id = $ra; apartment_id = $a1; current_building_id = $b1 } "SELECT CONCAT(resident_id,'|',status) FROM apartments WHERE id=$a1" "$ra|rented"
     Op $g $admin 'add vehicle' '/residents/add_vehicle' @{ resident_id = $ra; building_id = $b1; basement_id = $p1; vehicle_type = 'car'; license_plate = 'ZZFX-ADM'; brand = 'x' } (Vehicle 'ZZFX-ADM') '1' '/residents'
     $v = Val "SELECT id FROM vehicles WHERE license_plate='ZZFX-ADM'"
-    Op $g $admin 'delete vehicle' "/residents/delete_vehicle/$v" $null (Vehicle 'ZZFX-ADM') '0' '/residents'
+    Op $g $admin 'delete vehicle' "/residents/delete_vehicle/$v" @{} (Vehicle 'ZZFX-ADM') '0' '/residents'
     Op $g $admin 'unassign apartment' "/residents/unassign/$ra" @{ return_room = $a1 } "SELECT CONCAT(IFNULL(resident_id,'none'),'|',status) FROM apartments WHERE id=$a1" 'none|available'
     # Lead decision 5: a building relation must exist first; the existing add-resident flow creates it.
     Deny $g $admin 'cannot assign a resident to a building without a link' '/residents/assign_direct' @{ resident_id = $ra; apartment_id = $c1 }
@@ -259,7 +259,7 @@ try {
     Op $g $mgr 'add vehicle' '/residents/add_vehicle' @{ resident_id = $rm; building_id = $b1; basement_id = $p1; vehicle_type = 'motorbike'; license_plate = 'ZZFX-M1'; brand = 'x' } (Vehicle 'ZZFX-M1') '1' '/residents'
     Read-Ok $g $mgr "/residents/get_vehicles_json/$rm" 'ZZFX-M1'
     $v = Val "SELECT id FROM vehicles WHERE license_plate='ZZFX-M1'"
-    Op $g $mgr 'delete vehicle' "/residents/delete_vehicle/$v" $null (Vehicle 'ZZFX-M1') '0' '/residents'
+    Op $g $mgr 'delete vehicle' "/residents/delete_vehicle/$v" @{} (Vehicle 'ZZFX-M1') '0' '/residents'
     Op $g $mgr 'add vehicle from resident edit' "/residents/edit/$rm" ((& $edit 'ZZFX Mgr edited' '0999400001') + @{ building_id = $b1; new_license_plate = 'ZZFX-M2'; new_vehicle_type = 'car'; new_brand = 'x' }) (Vehicle 'ZZFX-M2') '1'
     Op $g $mgr 'add service' '/services/add' @{ building_id = $b1; name = 'ZZFX MSvc'; description = 'x'; price = '1000'; unit = 'x' } "SELECT COUNT(*) FROM services WHERE building_id=$b1 AND name='ZZFX MSvc'" '1'
     $s = Val "SELECT id FROM services WHERE building_id=$b1 AND name='ZZFX MSvc'"

@@ -65,7 +65,7 @@ try {
     $t = Get-Token (Send-Http $admin.jar '/managers/assign/1').Body
     $m = Get-Temp (Send-Http $admin.jar '/managers/add' @{ fullname = 'Temp Manager'; phone = '0000000071'; email = 'temp.manager@example.test'; csrf_token = $t }).Body
     Check 'new manager: temporary password leads to forced change' ($m.Length -eq 20 -and (Login 'temp.manager@example.test' $m).to -eq "$Base/users/change_password")
-    $p = Get-Temp (Send-Http $admin.jar '/residents/add?building_id=1' @{ fullname = 'Temp Resident'; phone = '0000000072'; id_card = 'TEST00000072'; email = 'temp.resident@example.test'; dob = '1990-01-01'; gender = 'Nam' }).Body
+    $p = Get-Temp (Send-Http $admin.jar '/residents/add?building_id=1' @{ fullname = 'Temp Resident'; phone = '0000000072'; id_card = 'TEST00000072'; email = 'temp.resident@example.test'; dob = '1990-01-01'; gender = 'Nam'; csrf_token = $t }).Body
     Check 'new resident: temporary password leads to forced change' ($p.Length -eq 20 -and (Login 'temp.resident@example.test' $p).to -eq "$Base/users/change_password")
     Check 'the two temporary passwords differ' ($m -ne $p)
     $kinds = Invoke-TestSql "SELECT COUNT(DISTINCT password) FROM users WHERE email LIKE 'temp.%' AND salt = '' AND password LIKE '`$argon2id`$%'" 'apartment_test'
