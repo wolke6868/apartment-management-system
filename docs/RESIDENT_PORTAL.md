@@ -48,12 +48,27 @@ All queries are in `models/PortalModels.php` and start from the signed-in accoun
 | Situation | Shown |
 |---|---|
 | No apartment | "not assigned to an apartment" |
-| No own bill this period | "Chưa phát hành": it is not a debt. The same text is used when the room has a bill that is not yours. |
+| No own bill this period | "Chưa có hóa đơn dành cho bạn": it is not a debt, and it does not say whether the room has a bill that is not yours. |
 | Own bill that no longer matches its stored calculation | "Cần xác minh": no amount, not counted as debt |
 | No history, services or vehicles | An empty-state sentence |
 
-## Billing history protection
+## Identity of a profile that owns bills
 
+Once a bill names a profile, `residents/edit` refuses (for admins and managers) any change of name, identity
+number, birth date or gender, and also of the e-mail while the account has no login e-mail. A refused request
+changes nothing. Phone and contact e-mail can still change; that never touches the login account. A new person
+always gets a new profile.
+
+Correcting a real mistake (a typo in a name or number) is a manual database task:
+
+1. Back up the database.
+2. Check the identity document. Make sure it is the same person, not a replacement.
+3. `UPDATE residents SET fullname = '...', id_card = '...' WHERE id = <id>;`
+4. Record who changed it, when, why and on which evidence.
+
+Never change `residents.user_id` or `bills.billed_*` to move a history to somebody else.
+
+## Billing history protection
 Buildings, apartments, resident profiles and accounts that a bill points to cannot be deleted
 (`ON DELETE RESTRICT`, plus a message in the building and resident pages). A resident with bills can still be
 removed from the room.
@@ -66,8 +81,7 @@ management.
 
 ## Known limits
 
-- Ownership follows the profile record and its account. Editing a profile so that it describes another person
-  would hand that person the history: create a new profile for a new person.
+- Ownership follows the profile record and its account.
 - A room has one bill per period. If it was issued before somebody else moved in, the newcomer has none for it.
 - There is no screen to assign an owner to an old bill; that is a manual database change after verification.
 - One account with several profiles sees the bills of all of them.

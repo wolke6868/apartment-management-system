@@ -338,12 +338,11 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Add-Result $g 'admin reset ends the open session and the old password' ($t4.Length -eq 20 -and -not (Test-LoggedIn $s2.Who) -and -not (Login 'tm@example.test' $NewPass).Ok)
     Add-Result $g 'reset target must be a manager' ((Send-Http $admin '/managers/reset_password/1' @{}).Status -eq 404)
     Sql "DELETE FROM users WHERE email='tm@example.test'"
-    $s3 = Login 'resident2@example.test' (Get-DemoPassword 'resident2')
+    # a fixture account without any bill: accounts that own bills cannot be deleted
+    Sql "INSERT INTO users (id, fullname, email, phone, password, role, password_changed_at) SELECT 71, 'Deleted Fixture', 'deleted.fixture@example.test', '0000000071', password, 'resident', NOW() FROM users WHERE id=4"
+    $s3 = Login 'deleted.fixture@example.test' (Get-DemoPassword 'resident1')
     Add-Result $g 'session is valid before the account is deleted' (Test-LoggedIn $s3.Who)
-    Sql 'UPDATE residents SET user_id=NULL WHERE user_id=5'
-    # an account that owns a bill cannot be deleted at all; release it to test the session rule
-    Sql 'UPDATE bills SET billed_user_id=NULL WHERE billed_user_id=5'
-    Sql 'DELETE FROM users WHERE id=5'
+    Sql 'DELETE FROM users WHERE id=71'
     Add-Result $g 'session of a deleted account is rejected' (-not (Test-LoggedIn $s3.Who))
 
     # command line recovery for admin accounts

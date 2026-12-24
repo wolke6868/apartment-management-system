@@ -62,8 +62,8 @@ foreach ($currentByRoom as $bill) $cards[] = [$bill->building_name, $bill->full_
     <h2 class="bill-title">Hóa đơn kỳ <?php echo e($monthLabel($data['period'])); ?> — <?php echo e($roomName); ?></h2>
     <p class="muted"><?php echo e($building); ?></p>
     <?php if (!$bill): ?>
-        <p><span class="badge badge-none">CHƯA PHÁT HÀNH</span></p>
-        <p class="empty">Chưa có hóa đơn phát hành cho bạn trong kỳ này. Đây không phải là một khoản nợ.</p>
+        <p><span class="badge badge-none">CHƯA CÓ HÓA ĐƠN</span></p>
+        <p class="empty">Chưa có hóa đơn dành cho bạn trong kỳ này. Đây không phải là một khoản nợ.</p>
     <?php else: ?>
         <p><span class="badge badge-<?php echo e($bill->state); ?>"><?php echo e($states[$bill->state]); ?></span></p>
         <?php if ($bill->amount !== null): ?>

@@ -110,6 +110,13 @@ class ResidentModels extends Database {
         return $this->db->single();
     }
 
+    /** Held until the transaction ends; a bill cannot be issued to the profile meanwhile. */
+    public function lockResident($id) {
+        $this->db->query("SELECT id FROM residents WHERE id = :id FOR UPDATE");
+        $this->db->bind(':id', $id);
+        $this->db->single();
+    }
+
     // 7. Cập nhật
     public function updateResident($data) {
         // A stored gender outside the ENUM (old data) cannot be written back: leave the column alone.

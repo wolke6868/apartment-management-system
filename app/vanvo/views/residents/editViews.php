@@ -39,6 +39,9 @@
             <p style="color: #777; margin-top: 5px;">Cập nhật thông tin cá nhân và tài khoản liên lạc</p>
         </div>
 
+<?php if ($data['locked']): ?>
+<p style="background:#fff3cd; color:#856404; padding:10px 14px; border-radius:8px; margin-bottom:20px;">Hồ sơ đã đứng tên hóa đơn: không đổi được thông tin định danh. Người mới phải có hồ sơ mới.</p>
+<?php endif; ?>
         <form action="<?php echo URLROOT; ?>/residents/edit/<?php echo e($data['resident']->id); ?>" method="post">
             <?php Csrf::field(); ?>
             
@@ -47,7 +50,7 @@
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>Họ và tên <span style="color: red">*</span></label>
-                    <input type="text" name="fullname" value="<?php echo e($data['resident']->fullname); ?>" class="form-control" required>
+                    <input type="text" name="fullname" <?php echo in_array('fullname', $data['locked'], true) ? 'readonly' : ''; ?> value="<?php echo e($data['resident']->fullname); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">
                     <label>Số điện thoại (Login ID) <span style="color: red">*</span></label>
@@ -58,22 +61,22 @@
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>Số giấy tờ tùy thân <span style="color: red">*</span></label>
-                    <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
+                    <input type="text" name="id_card" <?php echo in_array('id_card', $data['locked'], true) ? 'readonly' : ''; ?> value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">
                     <label>Email liên hệ <span style="color: red">*</span></label>
-                    <input type="email" name="email" value="<?php echo e($data['resident']->email); ?>" class="form-control" required>
+                    <input type="email" name="email" <?php echo in_array('email', $data['locked'], true) ? 'readonly' : ''; ?> value="<?php echo e($data['resident']->email); ?>" class="form-control" required>
                 </div>
             </div>
 
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>Ngày sinh</label>
-                    <input type="date" name="dob" value="<?php echo e($data['resident']->dob); ?>" class="form-control">
+                    <input type="date" name="dob" <?php echo in_array('dob', $data['locked'], true) ? 'readonly' : ''; ?> value="<?php echo e($data['resident']->dob); ?>" class="form-control">
                 </div>
                 <div class="col-input form-group">
                     <label>Giới tính</label>
-                    <select name="gender" class="form-control">
+                    <select name="gender" <?php echo in_array('gender', $data['locked'], true) ? 'disabled' : ''; ?> class="form-control">
                         <?php if(!in_array($data['resident']->gender, ['Nam', 'Nữ'], true)): ?><option value="" selected>(chưa xác định)</option><?php endif; ?>
                         <option value="Nam" <?php echo $data['resident']->gender == 'Nam' ? 'selected' : ''; ?>>Nam</option>
                         <option value="Nữ" <?php echo $data['resident']->gender == 'Nữ' ? 'selected' : ''; ?>>Nữ</option>
@@ -138,6 +141,12 @@
         <form id="deleteForm" action="<?php echo URLROOT; ?>/residents/delete/<?php echo e($data['resident']->id); ?>" method="post">
             <?php Csrf::field(); ?>
             <input type="hidden" name="return_building" value="<?php echo e($bid); ?>">
+        </form>
+
+        <form action="<?php echo URLROOT; ?>/residents/reset_account/<?php echo e($data['resident']->id); ?>" method="post"
+              style="margin-top: 15px;" onsubmit="return confirm('Cấp mật khẩu tạm thời mới cho tài khoản của cư dân này?');">
+            <?php Csrf::field(); ?>
+            <button type="submit" class="btn-cancel"><i class="fas fa-key"></i> Kích hoạt / đặt lại mật khẩu đăng nhập</button>
         </form>
 
     </div>

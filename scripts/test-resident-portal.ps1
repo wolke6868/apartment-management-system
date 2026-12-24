@@ -52,7 +52,7 @@ try {
     Check 'data' 'history lists the own bills only' ((Get-Owned $r3) -eq '3,6' -and (Get-Owned $r2) -eq '2')
     Check 'data' 'detail matches the stored snapshot' ((Matches-Snapshot $r3 6) -and (Matches-Snapshot $r3 3) -and (Matches-Snapshot $r2 2))
     $d2 = Body $r2 '/dashboard'
-    Check 'data' 'resident 2: earlier unpaid bill counted, ownerless current bill hidden' ((Stat $d2 'outstandingTotal') -eq '4,418,800' -and $d2 -notmatch '3,350,000' -and $d2 -match 'CHƯA PHÁT HÀNH')
+    Check 'data' 'resident 2: earlier unpaid bill counted, ownerless current bill hidden' ((Stat $d2 'outstandingTotal') -eq '4,418,800' -and $d2 -notmatch '3,350,000' -and $d2 -match 'Chưa có hóa đơn dành cho bạn' -and $d2 -notmatch 'CHƯA PHÁT HÀNH')
     $d1 = Body $r1 '/dashboard'
     Check 'legacy' 'bills without an owner belong to nobody: no debt, no history' ((Stat $d1 'outstandingTotal') -eq '0' -and (Stat $d1 'unpaidCount') -eq '0' -and $d1 -notmatch '3,320,000|3,290,000|3,300,000' -and (Get-Owned $r1) -eq '' -and (Body $r1 '/portal/bills') -match 'Bạn chưa có hóa đơn nào')
 
@@ -175,8 +175,43 @@ try {
     Check 'empty' 'no apartment, service, vehicle or bill: stated, not invented' ($d1 -match 'chưa được xếp vào căn hộ' -and $d1 -match 'chưa đăng ký dịch vụ' -and $d1 -match 'chưa đăng ký phương tiện' -and
         (Stat $d1 'outstandingTotal') -eq '0' -and $d1 -notmatch 'class="bill-card"' -and $d1 -notmatch 'Warning|Notice|Fatal')
 
-    # ------------------------------------------------------------ deleting must not lose billing history
+    # ------------------------------------------------------------ identity of a profile that owns bills
     Seed
+    $mgrB = New-User 'manager B' 'manager.b@example.test'
+    $keep = @{ fullname = 'Demo Resident Three'; phone = '0000000006'; id_card = 'TEST00000003'; email = 'resident3@example.test'; dob = '1992-03-03'; gender = 'Nam'; building_id = '2' }
+    function Edited([hashtable]$Change) { $form = $keep.Clone(); foreach ($k in $Change.Keys) { $form[$k] = $Change[$k] }; $form }
+    $profile = "SELECT CONCAT_WS('|', fullname, phone, id_card, email, dob, HEX(gender), user_id) FROM residents WHERE id=3"
+    $account = "SELECT CONCAT_WS('|', fullname, phone, email, password, auth_version) FROM users WHERE id=6"
+    $owners = "SELECT GROUP_CONCAT(CONCAT_WS('/', id, billed_resident_id, billed_user_id) ORDER BY id) FROM bills"
+    $before = Get-Sum
+    foreach ($w in $admin, $mgrB) {
+        foreach ($case in @(@{ fullname = 'Somebody New' }, @{ id_card = 'TEST00009999' }, @{ dob = '2000-01-01' }, @{ gender = 'Nữ' },
+                @{ fullname = 'Somebody New'; id_card = 'TEST00009999'; phone = '0000000099' })) {
+            $r = Send-Post $w '/residents/edit/3' (Edited $case)
+            $text = Flash (Body $w '/residents/edit/3?building_id=2')
+            Check 'identity' "$($w.Name): $($case.Keys -join '+') of a profile with bills is refused" ((Get-Sum) -eq $before -and $text -match 'đã đứng tên hóa đơn') "status $($r.Status)"
+        }
+        $page = Body $w '/residents/edit/3?building_id=2'
+        Check 'identity' "$($w.Name): the edit page opens and marks the identity read only" ($page -notmatch 'Access Denied' -and $page -match 'name="fullname" readonly' -and
+            $page -match 'name="id_card" readonly' -and $page -notmatch 'name="phone" readonly')
+    }
+    Check 'identity' 'only the admin page offers the account button' ((Body $admin '/residents/edit/3') -match '/residents/reset_account/3' -and (Body $mgrB '/residents/edit/3') -notmatch 'reset_account')
+    $acc = Val $account; $own = Val $owners
+    $null = Send-Post $mgrB '/residents/edit/3' (Edited @{ phone = '0000000096'; email = 'contact.three@example.test'; user_id = '4' })
+    Check 'identity' 'contact details can change' ((Val $profile) -match '^Demo Resident Three\|0000000096\|TEST00000003\|contact\.three@example\.test\|.*\|6$') (Val $profile)
+    Check 'identity' 'a contact change leaves the login account and the bill owners alone' ((Val $account) -eq $acc -and (Val $owners) -eq $own)
+    Sql "UPDATE users SET email=NULL WHERE id=6"
+    $before = Get-Sum
+    $null = Send-Post $admin '/residents/edit/3' (Edited @{ phone = '0000000096'; email = 'takeover@example.test' })
+    Check 'identity' 'account without a login e-mail: the profile e-mail cannot change either' ((Get-Sum) -eq $before)
+    $null = Send-Post $admin '/residents/edit/1' @{ fullname = 'Renamed One'; phone = '0000000004'; id_card = 'TEST00000001'; email = 'resident1@example.test'; dob = '1990-01-01'; gender = 'Nam'; building_id = '1' }
+    Check 'identity' 'a profile without bills can still be corrected' ((Val 'SELECT fullname FROM residents WHERE id=1') -eq 'Renamed One')
+    $null = Send-Post $admin '/residents/add?building_id=2' @{ fullname = 'New Person'; phone = '0000000077'; id_card = 'TEST00000077'; email = 'new.person@example.test'; dob = '1995-05-05'; gender = 'Nam' }
+    $null = Body $admin '/residents?building_id=2'   # show the pending message, or it hides the next one
+    $newId = Val "SELECT id FROM residents WHERE phone='0000000077'"
+    Check 'identity' 'a new person gets a new profile and account with no bills' ($newId -and $newId -ne '3' -and (Val "SELECT COUNT(*) FROM bills WHERE billed_resident_id=$newId OR billed_user_id=(SELECT user_id FROM residents WHERE id=$newId)") -eq '0')
+
+    # ------------------------------------------------------------ deleting must not lose billing history    Seed
     $mgrB = New-User 'manager B' 'manager.b@example.test'
     $before = Get-Sum
     foreach ($id in 1, 2) {
