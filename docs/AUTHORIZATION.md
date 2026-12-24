@@ -164,7 +164,7 @@ Chỉ chạy với instance test.
 | `test-authorization-positive.ps1` | Không reset; tạo fixture riêng (`ZZFX`, SĐT `0999…`), chỉ xóa fixture, đối chiếu checksum cuối |
 | `test-internal-access.ps1` | Chỉ đọc |
 
-Kết quả ngày 2026-12-24 (sau phần xác thực):
+Kết quả ngày 2026-12-24 (sau phần xác thực; số liệu lịch sử, kết quả hiện tại xem [TESTING.md](TESTING.md) và README):
 
 | Bộ test | Kết quả |
 |---|---|
@@ -195,5 +195,5 @@ Bảo mật:
 
 Nghiệp vụ: các lỗi hóa đơn, chỉ số nước, biển số trùng và dashboard căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md). Còn lại:
 
-- Dashboard cư dân dùng dữ liệu ghi cứng.
+- Cổng cư dân (chỉ đọc) đã thay dữ liệu ghi cứng, xem [RESIDENT_PORTAL.md](RESIDENT_PORTAL.md).
 - Import cư dân không có ngày sinh hoặc CCCD hợp lệ thì dòng đó thất bại (được đếm, không để lại tài khoản).
