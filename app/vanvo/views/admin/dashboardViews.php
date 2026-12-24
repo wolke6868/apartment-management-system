@@ -5,7 +5,7 @@
     <h2><i class="fas fa-tachometer-alt"></i> Bảng Điều Khiển Admin</h2>
     
     <p style="text-align: center; color: #5C4033; margin-bottom: 40px; font-size: 1.1em;">
-        Chào mừng <b><?php echo $_SESSION['user_name']; ?></b> đã quay trở lại hệ thống!
+        Chào mừng <b><?php echo e($_SESSION['user_name']); ?></b> đã quay trở lại hệ thống!
     </p>
     
     <div class="product-grid" style="display: flex; justify-content: center; align-items: stretch; gap: 20px;">

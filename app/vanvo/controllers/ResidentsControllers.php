@@ -482,8 +482,12 @@ class ResidentsControllers extends Controller {
     public function confirm_payment() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
-            $month = $_POST['month'];
-            $total = $_POST['total_money'];
+            $month = $this->monthOrNull($_POST['month'] ?? null);
+            $total = Input::amount($_POST['total_money'] ?? null);
+            if ($month === null || $total === null) {
+                flash('msg_flash', 'Lỗi: tháng hoặc số tiền không hợp lệ.', 'error');
+                $this->redirect('/residents/detail_manager/' . $room_id);
+            }
             if($this->model('Bill')->updatePaymentStatus($room_id, $month, $total, 1)) {
                 flash('msg_flash', 'Thanh toán thành công!', 'success');
             }
@@ -494,9 +498,19 @@ class ResidentsControllers extends Controller {
     public function save_utility() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
+            $month = $this->monthOrNull($_POST['month'] ?? null);
+            $water = Input::int($_POST['water_new'] ?? null);
+            $prices = [];
+            if (isset($_POST['price_lv1'])) {
+                foreach (['price_lv1', 'price_lv2', 'price_lv3'] as $key) $prices[] = Input::amount($_POST[$key] ?? null);
+            }
+            if ($month === null || $water === null || in_array(null, $prices, true)) {
+                flash('msg_flash', 'Lỗi: chỉ số hoặc đơn giá nước không hợp lệ.', 'error');
+                $this->redirect('/residents/detail_manager/' . $room_id);
+            }
             $dataRead = [
-                'apartment_id' => $room_id, 'month' => $_POST['month'],
-                'elec_old' => 0, 'elec_new' => 0, 'water_old' => 0, 'water_new' => $_POST['water_new']
+                'apartment_id' => $room_id, 'month' => $month,
+                'elec_old' => 0, 'elec_new' => 0, 'water_old' => 0, 'water_new' => $water
             ];
             $this->model('Utility')->saveReading($dataRead);
             $message = 'Đã lưu chỉ số nước!';
@@ -535,7 +549,11 @@ class ResidentsControllers extends Controller {
     public function save_management() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
-            $price = $_POST['management_price'];
+            $price = Input::int($_POST['management_price'] ?? null);
+            if ($price === null) {
+                flash('msg_flash', 'Lỗi: đơn giá quản lý phải là số nguyên không âm.', 'error');
+                $this->redirect('/residents/detail_manager/' . $room_id);
+            }
             $this->model('Apartment')->updateManagementPrice($room_id, $price);
             flash('msg_flash', 'Đã cập nhật phí quản lý!', 'success');
             header('location: ' . URLROOT . '/residents/detail_manager/' . $room_id);
@@ -571,8 +589,14 @@ class ResidentsControllers extends Controller {
 
             // Xử lý xe (logic cũ)
             if (!empty($_POST['new_license_plate'])) {
-                $v_type = $_POST['new_vehicle_type']; $v_plate = strtoupper(trim($_POST['new_license_plate']));
-                $v_brand = trim($_POST['new_brand']);
+                $v_type = Input::oneOf($_POST['new_vehicle_type'] ?? null, ['motorbike', 'car']);
+                $plate = Input::text($_POST['new_license_plate'], 20);
+                $v_brand = trim(is_string($_POST['new_brand'] ?? null) ? $_POST['new_brand'] : '');
+                if ($v_type === null || $plate === null || mb_strlen($v_brand, 'UTF-8') > 50) {
+                    flash('msg_flash', 'Lỗi: thông tin xe không hợp lệ, chưa thêm xe.', 'error');
+                    $this->redirect('/residents/edit/' . $id);
+                }
+                $v_plate = strtoupper($plate);
                 $all_basements = $this->model('Basement')->getBasementsByBuilding($building_id_post);
                 $assigned_basement_id = null;
                 if ($all_basements) {
@@ -603,8 +627,8 @@ class ResidentsControllers extends Controller {
             $this->residentModel->deleteResident($resident_id);
             flash('msg_flash', 'Đã xóa cư dân.', 'success');
         }
-        if(isset($_POST['return_building'])) header('location: ' . URLROOT . '/residents?building_id=' . $_POST['return_building']);
-        elseif(isset($_POST['return_room'])) header('location: ' . URLROOT . '/residents/assign_manager/' . $_POST['return_room']);
+        if ($building = Auth::id($_POST['return_building'] ?? null)) header('location: ' . URLROOT . '/residents?building_id=' . $building);
+        elseif ($room = Auth::id($_POST['return_room'] ?? null)) header('location: ' . URLROOT . '/residents/assign_manager/' . $room);
         else header('location: ' . URLROOT . '/residents');
     }
 
@@ -619,9 +643,8 @@ class ResidentsControllers extends Controller {
             $this->apartmentModel->removeResidentFromApartment($resident_id);
             flash('msg_flash', 'Đã gỡ cư dân khỏi phòng.', 'success');
         }
-        $return_room = isset($_POST['return_room']) ? $_POST['return_room'] : '';
-        if($return_room) header('location: ' . URLROOT . '/residents/assign_manager/' . $return_room);
-        else header('location: ' . $_SERVER['HTTP_REFERER']);
+        if ($return_room = Auth::id($_POST['return_room'] ?? null)) $this->redirect('/residents/assign_manager/' . $return_room);
+        $this->redirectBackOr('/apartments');
     }
 
     public function add_vehicle() {
@@ -631,31 +654,41 @@ class ResidentsControllers extends Controller {
             Auth::allow(Auth::id($_POST['building_id'] ?? null) === $building_id);
             $resident_id = (int)Auth::requireResidentInBuilding($_POST['resident_id'] ?? null, $building_id)->id;
 
+            $type = Input::oneOf($_POST['vehicle_type'] ?? null, ['motorbike', 'car']);
+            $plate = Input::text($_POST['license_plate'] ?? null, 20);
+            $brand = trim(is_string($_POST['brand'] ?? null) ? $_POST['brand'] : '');
+            $back = '/residents?building_id=' . $building_id;
+            if ($type === null || $plate === null || mb_strlen($brand, 'UTF-8') > 50) {
+                flash('msg_flash', 'Lỗi: thông tin xe không hợp lệ.', 'error');
+                $this->redirectBackOr($back);
+            }
+
             $vehicleModel = $this->model('Vehicle');
-            if ($vehicleModel->isBasementFull($_POST['basement_id'], $_POST['vehicle_type'])) {
+            if ($vehicleModel->isBasementFull((int)$basement->id, $type)) {
                 flash('msg_flash', 'Hầm hết chỗ!', 'error');
             } else {
                 $vehicleModel->addVehicle([
                     'resident_id' => $resident_id, 'building_id' => $building_id,
-                    'basement_id' => (int)$basement->id, 'vehicle_type' => $_POST['vehicle_type'],
-                    'license_plate' => strtoupper(trim($_POST['license_plate'])), 'brand' => trim($_POST['brand'])
+                    'basement_id' => (int)$basement->id, 'vehicle_type' => $type,
+                    'license_plate' => strtoupper($plate), 'brand' => $brand
                 ]);
                 flash('msg_flash', 'Đăng ký xe thành công!', 'success');
             }
-            header('location: ' . $_SERVER['HTTP_REFERER']);
+            $this->redirectBackOr($back);
         }
     }
 
     public function delete_vehicle($id) {
-        $id = (int)Auth::requireVehicle($id)->id;
-        $this->model('Vehicle')->deleteVehicle($id);
+        $vehicle = Auth::requireVehicle($id); // building of the vehicle and of its basement
+        Auth::requireResident($vehicle->resident_id); // and the owner is in scope
+        $this->model('Vehicle')->deleteVehicle((int)$vehicle->id);
         flash('msg_flash', 'Đã hủy xe.', 'success');
-        header('location: ' . $_SERVER['HTTP_REFERER']);
+        $this->redirectBackOr('/residents?building_id=' . (int)$vehicle->building_id);
     }
 
     public function get_vehicles_json($resident_id) {
         $resident_id = (int)Auth::requireResident($resident_id)->id;
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode(Auth::filterVehicles($this->model('Vehicle')->getVehiclesByResident($resident_id))); exit;
     }
 
@@ -663,6 +696,10 @@ class ResidentsControllers extends Controller {
     private function scopedBuildingId($value, $required) {
         if (($value === '' || $value === null) && !$required) return '';
         return (int)Auth::requireBuilding($value)->id;
+    }
+
+    private function monthOrNull($value) {
+        return is_string($value) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $value) ? $value : null;
     }
 
     private function waterPricesChanged($post) {

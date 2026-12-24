@@ -114,14 +114,22 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
         <div class="page-header">
             <div>
                 <div class="page-title"><i class="fas fa-parking"></i> Quản lý Hầm xe</div>
-                <div class="page-subtitle">Tòa nhà: <b><?php echo $data['building']->name; ?></b> (Tổng: <?php echo $data['building']->total_basements; ?> hầm)</div>
+                <div class="page-subtitle">Tòa nhà: <b><?php echo e($data['building']->name); ?></b> (Tổng: <?php echo e($data['building']->total_basements); ?> hầm)</div>
             </div>
             
-            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['building']->id; ?>" style="color: #7994a0; font-weight: 600; text-decoration: none;">
+            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['building']->id); ?>" style="color: #7994a0; font-weight: 600; text-decoration: none;">
                 <i class="fas fa-arrow-left"></i> Quay lại Tòa nhà
             </a>
         </div>
 
+    <?php if(count($data['basements']) < (int)$data['building']->total_basements): ?>
+        <form method="POST" style="margin-bottom: 20px;">
+            <?php Csrf::field(); ?>
+            <button type="submit" name="sync_basements" value="1" style="width: auto; padding: 10px 20px; background: #6f42c1; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                <i class="fas fa-sync"></i> Khởi tạo/Đồng bộ hầm xe
+            </button>
+        </form>
+    <?php endif; ?>
         <?php if(empty($data['basements'])): ?>
             <div style="text-align: center; padding: 50px; color: #999; background: white; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.03);">
                 <i class="fas fa-warehouse" style="font-size: 4rem; margin-bottom: 15px; color: #eee;"></i><br>
@@ -132,31 +140,31 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 <?php foreach($data['basements'] as $base): ?>
                     <div class="base-card">
                         <div class="base-header">
-                            <div class="base-title"><?php echo $base->name; ?></div>
-                            <button class="btn-config" onclick='openConfigModal(<?php echo json_encode($base); ?>)'>
+                            <div class="base-title"><?php echo e($base->name); ?></div>
+                            <button class="btn-config" data-base="<?php echo e(js($base)); ?>" onclick="openConfigModal(JSON.parse(this.dataset.base))">
                                 <i class="fas fa-cog"></i> Cấu hình
                             </button>
                         </div>
 
                         <div class="vehicle-container">
-                            <div class="v-box" onclick="showVehicleList(<?php echo $base->id; ?>, 'motorbike', '<?php echo $base->name; ?>')">
+                            <div class="v-box" data-name="<?php echo e($base->name); ?>" onclick="showVehicleList(<?php echo (int)$base->id; ?>, 'motorbike', this.dataset.name)">
                                 <i class="fas fa-motorcycle v-icon"></i>
                                 <div class="v-stats">
-                                    <?php echo $base->current_bikes; ?> <span class="v-total">/ <?php echo $base->max_motorbikes; ?></span>
+                                    <?php echo e($base->current_bikes); ?> <span class="v-total">/ <?php echo e($base->max_motorbikes); ?></span>
                                 </div>
                                 <div class="pg-bar <?php echo ($base->percent_bikes >= 100) ? 'full' : ''; ?>">
-                                    <div class="pg-fill" style="width: <?php echo $base->percent_bikes; ?>%;"></div>
+                                    <div class="pg-fill" style="width: <?php echo e($base->percent_bikes); ?>%;"></div>
                                 </div>
                                 <span class="v-fee"><?php echo number_format($base->fee_motorbike); ?> đ</span>
                             </div>
 
-                            <div class="v-box" onclick="showVehicleList(<?php echo $base->id; ?>, 'car', '<?php echo $base->name; ?>')">
+                            <div class="v-box" data-name="<?php echo e($base->name); ?>" onclick="showVehicleList(<?php echo (int)$base->id; ?>, 'car', this.dataset.name)">
                                 <i class="fas fa-car v-icon"></i>
                                 <div class="v-stats">
-                                    <?php echo $base->current_cars; ?> <span class="v-total">/ <?php echo $base->max_cars; ?></span>
+                                    <?php echo e($base->current_cars); ?> <span class="v-total">/ <?php echo e($base->max_cars); ?></span>
                                 </div>
                                 <div class="pg-bar <?php echo ($base->percent_cars >= 100) ? 'full' : ''; ?>">
-                                    <div class="pg-fill" style="width: <?php echo $base->percent_cars; ?>%;"></div>
+                                    <div class="pg-fill" style="width: <?php echo e($base->percent_cars); ?>%;"></div>
                                 </div>
                                 <span class="v-fee"><?php echo number_format($base->fee_car); ?> đ</span>
                             </div>
@@ -175,6 +183,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 <span onclick="document.getElementById('configModal').style.display='none'" style="cursor: pointer; font-size: 1.5rem;">&times;</span>
             </div>
             <form method="POST">
+                <?php Csrf::field(); ?>
                 <input type="hidden" name="basement_id" id="cfg_id">
                 <div style="display: flex; gap: 20px;">
                     <div style="flex: 1; background: #f8f9fa; padding: 15px; border-radius: 8px;">
@@ -230,7 +239,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
     </div>
 
     <script>
-        var basementsData = <?php echo json_encode($data['basements']); ?>;
+        var basementsData = <?php echo js($data['basements']); ?>;
 
         function openConfigModal(baseData) {
             document.getElementById('cfg_name').innerText = baseData.name;
@@ -256,16 +265,20 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
 
             if(vehicles.length > 0) {
                 document.getElementById('list_empty').style.display = 'none';
-                vehicles.forEach(v => {
-                    var row = `
-                        <tr>
-                            <td style="font-weight:bold; color: #333;">${v.license_plate}</td>
-                            <td>${v.brand}</td>
-                            <td>${v.fullname}<br><small style="color:#888">${v.phone}</small></td>
-                            <td><span style="background:#e3f2fd; color:#0d47a1; padding:2px 6px; border-radius:4px; font-size:0.85rem;">${v.full_room_name || 'N/A'}</span></td>
-                        </tr>
-                    `;
-                    tbody.innerHTML += row;
+                vehicles.forEach(function (v) {
+                    var tr = tbody.appendChild(document.createElement('tr'));
+                    var add = function (parent, tag, text) {
+                        var node = parent.appendChild(document.createElement(tag));
+                        node.textContent = text === null || text === undefined ? '' : text;
+                        return node;
+                    };
+                    add(tr, 'td', v.license_plate).setAttribute('style', 'font-weight:bold; color: #333;');
+                    add(tr, 'td', v.brand);
+                    var owner = add(tr, 'td', v.fullname);
+                    owner.appendChild(document.createElement('br'));
+                    add(owner, 'small', v.phone).style.color = '#888';
+                    add(add(tr, 'td', ''), 'span', v.full_room_name || 'N/A')
+                        .setAttribute('style', 'background:#e3f2fd; color:#0d47a1; padding:2px 6px; border-radius:4px; font-size:0.85rem;');
                 });
             } else {
                 document.getElementById('list_empty').style.display = 'block';

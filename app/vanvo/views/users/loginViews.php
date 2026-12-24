@@ -5,7 +5,7 @@
 
     <?php if(!empty($data['email_err']) || !empty($data['password_err']) || !empty($data['login_err'])): ?>
         <div style="background: rgba(255,255,255,0.5); color: #8B0000; padding: 10px; border-radius: 5px; margin-bottom: 20px; text-align: center; border: 1px solid #A08358;">
-            <i class="fas fa-exclamation-circle"></i> <?php echo $data['login_err'] ?: 'Thông tin đăng nhập chưa đúng'; ?>
+            <i class="fas fa-exclamation-circle"></i> <?php echo e($data['login_err'] ?: 'Thông tin đăng nhập chưa đúng'); ?>
         </div>
     <?php endif; ?>
     
@@ -18,7 +18,7 @@
                    placeholder="Nhập email của bạn..."
                    class="<?php echo (!empty($data['email_err'])) ? 'is-invalid' : ''; ?>">
             <span style="color:#8B0000; font-size:0.85em; margin-top: 5px; display:block;">
-                <?php echo $data['email_err']; ?>
+                <?php echo e($data['email_err']); ?>
             </span>
         </div>
 
@@ -31,7 +31,7 @@
                    style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #A08358;"></i>
             </div>
             <span style="color:#8B0000; font-size:0.85em; margin-top: 5px; display:block;">
-                <?php echo $data['password_err']; ?>
+                <?php echo e($data['password_err']); ?>
             </span>
         </div>
 

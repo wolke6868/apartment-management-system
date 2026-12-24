@@ -1,7 +1,7 @@
 <?php 
 // 1. KIỂM TRA QUYỀN
 $isManager = (isset($_SESSION['role']) && $_SESSION['role'] == 'manager');
-$building_id = $_GET['building_id'] ?? '';
+$building_id = Auth::id($_GET['building_id'] ?? null) ?? '';
 
 if ($isManager): 
 ?>
@@ -119,7 +119,7 @@ if ($isManager):
 
                 <form action="<?php echo URLROOT; ?>/residents/import" method="POST" enctype="multipart/form-data">
                     <?php Csrf::field(); ?>
-                    <input type="hidden" name="return_building" value="<?php echo $building_id; ?>">
+                    <input type="hidden" name="return_building" value="<?php echo e($building_id); ?>">
                     
                     <div class="file-upload-box">
                         <span class="file-label" id="fileLabel">Chọn file .csv</span>

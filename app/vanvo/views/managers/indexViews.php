@@ -52,15 +52,15 @@
             <tbody>
                 <?php foreach($data['managers'] as $m): ?>
                 <tr>
-                    <td style="font-weight: bold; color: #CF4B00;"><?php echo $m->fullname; ?></td>
-                    <td><?php echo $m->phone; ?></td>
-                    <td><?php echo $m->email; ?></td>
+                    <td style="font-weight: bold; color: #CF4B00;"><?php echo e($m->fullname); ?></td>
+                    <td><?php echo e($m->phone); ?></td>
+                    <td><?php echo e($m->email); ?></td>
                     <td>
                         <?php if(!empty($m->building_names)): ?>
                             <?php 
                                 $b_names = explode(', ', $m->building_names);
                                 foreach($b_names as $bname) {
-                                    echo "<span style='background:#e2e6ea; padding:3px 8px; border-radius:4px; font-size:0.85em; margin-right:5px; display:inline-block; margin-bottom:3px;'>$bname</span>";
+                                    echo "<span style='background:#e2e6ea; padding:3px 8px; border-radius:4px; font-size:0.85em; margin-right:5px; display:inline-block; margin-bottom:3px;'>" . e($bname) . "</span>";
                                 }
                             ?>
                         <?php else: ?>
@@ -68,7 +68,7 @@
                         <?php endif; ?>
                     </td>
                     <td style="text-align: center;">
-    <a href="<?php echo URLROOT; ?>/managers/edit/<?php echo $m->id; ?>" class="btn-icon" style="color: #5C4033;" title="Chi tiết & Phân công">
+    <a href="<?php echo URLROOT; ?>/managers/edit/<?php echo e($m->id); ?>" class="btn-icon" style="color: #5C4033;" title="Chi tiết & Phân công">
         <i class="fas fa-edit"></i>
     </a>
 </td>

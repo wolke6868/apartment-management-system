@@ -5,6 +5,13 @@ class Controller {
         exit;
     }
 
+    /** Back to the page the request came from, only when it is a page of this application. */
+    protected function redirectBackOr($path) {
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        header('location: ' . (strpos($referer, URLROOT . '/') === 0 ? $referer : URLROOT . $path));
+        exit;
+    }
+
     protected function requirePost() {
         if ($_SERVER['REQUEST_METHOD'] != 'POST') {
             http_response_code(405);

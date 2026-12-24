@@ -79,7 +79,7 @@
 <div class="wrapper main-page" style="max-width: 900px;">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['apartment']->building_id; ?>" style="color: #666; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['apartment']->building_id); ?>" style="color: #666; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center;">
             <i class="fas fa-arrow-left" style="margin-right: 5px;"></i> Quay lại sơ đồ phòng
         </a>
     </div>
@@ -88,7 +88,7 @@
         <div>
             <h2 style="margin: 0; color: #28a745; font-size: 1.8em;">Thiết lập Chủ hộ mới</h2>
             <p style="margin: 5px 0 0 0; color: #666;">
-                Đang thêm cư dân cho phòng: <b style="font-size: 1.2em; color: #333;"><?php echo $data['apartment']->full_room_name; ?></b>
+                Đang thêm cư dân cho phòng: <b style="font-size: 1.2em; color: #333;"><?php echo e($data['apartment']->full_room_name); ?></b>
             </p>
         </div>
         <div style="text-align: right;">
@@ -105,7 +105,8 @@
 
     <div id="manualTab" class="tab-content" style="display: block;">
         <div class="form-card">
-            <form action="<?php echo URLROOT; ?>/residents/assign/<?php echo $data['apartment']->id; ?>" method="post" id="createForm">
+            <form action="<?php echo URLROOT; ?>/residents/assign/<?php echo e($data['apartment']->id); ?>" method="post" id="createForm">
+                <?php Csrf::field(); ?>
                 <input type="hidden" name="action_type" value="manual_create">
                 
                 <h3 style="margin-top: 0; margin-bottom: 25px; color: #CF4B00; border-bottom: 1px dashed #ddd; padding-bottom: 15px;">Thông tin Chủ hộ</h3>
@@ -175,18 +176,18 @@
                         <?php foreach($data['waiting_list'] as $res): ?>
                             <tr class="resident-row">
                                 <td style="padding: 15px; border-bottom: 1px solid #eee;">
-                                    <b><?php echo $res->fullname; ?></b><br>
-                                    <small style="color: #777;"><i class="fas fa-id-card"></i> <?php echo $res->id_card; ?></small>
+                                    <b><?php echo e($res->fullname); ?></b><br>
+                                    <small style="color: #777;"><i class="fas fa-id-card"></i> <?php echo e($res->id_card); ?></small>
                                 </td>
                                 <td style="padding: 15px; border-bottom: 1px solid #eee;">
-                                    <?php echo $res->phone; ?>
+                                    <?php echo e($res->phone); ?>
                                 </td>
                                 <td style="padding: 15px; text-align: center; border-bottom: 1px solid #eee;">
                                     <?php if(empty($res->full_room_name)): ?>
                                         <span style="background: #d4edda; color: #155724; padding: 5px 10px; border-radius: 15px; font-size: 0.85em; font-weight: bold;">Tự do</span>
                                     <?php else: ?>
                                         <span style="background: #fff3cd; color: #856404; padding: 5px 10px; border-radius: 15px; font-size: 0.85em; font-weight: bold; border: 1px solid #ffeeba;">
-                                            🏠 <?php echo $res->full_room_name; ?>
+                                            🏠 <?php echo e($res->full_room_name); ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -194,30 +195,33 @@
                                     
                                     <div class="action-group">
                                         
-                                        <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $res->id; ?>?return_room=<?php echo $data['apartment']->id; ?>" class="btn-action btn-edit" title="Chỉnh sửa">
+                                        <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo e($res->id); ?>?return_room=<?php echo e($data['apartment']->id); ?>" class="btn-action btn-edit" title="Chỉnh sửa">
                                             <i class="fas fa-edit"></i> Sửa
                                         </a>
 
                                         <?php if(empty($res->full_room_name)): ?>
-                                            <form action="<?php echo URLROOT; ?>/residents/assign/<?php echo $data['apartment']->id; ?>" method="post" style="margin:0;">
+                                            <form action="<?php echo URLROOT; ?>/residents/assign/<?php echo e($data['apartment']->id); ?>" method="post" style="margin:0;">
+                                                <?php Csrf::field(); ?>
                                                 <input type="hidden" name="action_type" value="choose_from_list">
-                                                <input type="hidden" name="resident_id" value="<?php echo $res->id; ?>">
+                                                <input type="hidden" name="resident_id" value="<?php echo e($res->id); ?>">
                                                 <button type="submit" class="btn-action btn-add">
                                                     <i class="fas fa-plus"></i> Thêm
                                                 </button>
                                             </form>
                                             
-                                            <form action="<?php echo URLROOT; ?>/residents/delete/<?php echo $res->id; ?>" method="post" style="margin:0;">
-                                                <input type="hidden" name="return_room" value="<?php echo $data['apartment']->id; ?>">
+                                            <form action="<?php echo URLROOT; ?>/residents/delete/<?php echo e($res->id); ?>" method="post" style="margin:0;">
+                                                <?php Csrf::field(); ?>
+                                                <input type="hidden" name="return_room" value="<?php echo e($data['apartment']->id); ?>">
                                                 <button type="button" class="btn-action btn-delete" onclick="showConfirm(this, 'Bạn có chắc muốn xóa cư dân này khỏi hệ thống vĩnh viễn?')">
                                                     <i class="fas fa-trash"></i>
                                                 </button>
                                             </form>
 
                                         <?php else: ?>
-                                            <form action="<?php echo URLROOT; ?>/residents/unassign/<?php echo $res->id; ?>" method="post" style="margin:0;">
-                                                <input type="hidden" name="return_room" value="<?php echo $data['apartment']->id; ?>">
-                                                <button type="button" class="btn-action btn-leave" onclick="showConfirm(this, 'Bạn có chắc muốn gỡ cư dân này khỏi phòng <?php echo $res->full_room_name; ?>?')">
+                                            <form action="<?php echo URLROOT; ?>/residents/unassign/<?php echo e($res->id); ?>" method="post" style="margin:0;">
+                                                <?php Csrf::field(); ?>
+                                                <input type="hidden" name="return_room" value="<?php echo e($data['apartment']->id); ?>">
+                                                <button type="button" class="btn-action btn-leave" data-confirm="Bạn có chắc muốn gỡ cư dân này khỏi phòng <?php echo e($res->full_room_name); ?>?" onclick="showConfirm(this, this.dataset.confirm)">
                                                     <i class="fas fa-sign-out-alt"></i> Rời phòng
                                                 </button>
                                             </form>
@@ -248,7 +252,7 @@
             <form action="<?php echo URLROOT; ?>/residents/import" method="post" enctype="multipart/form-data" style="max-width: 400px; margin: 0 auto;">
                 <?php Csrf::field(); ?>
                 
-                <input type="hidden" name="return_room" value="<?php echo $data['apartment']->id; ?>">
+                <input type="hidden" name="return_room" value="<?php echo e($data['apartment']->id); ?>">
                 
                 <div style="border: 2px dashed #CF4B00; padding: 30px; border-radius: 12px; background: #fff5f0; cursor: pointer;" onclick="document.getElementById('fileUpload').click()">
                     <i class="fas fa-cloud-upload-alt" style="font-size: 2em; color: #CF4B00; margin-bottom: 10px;"></i><br>
@@ -304,8 +308,7 @@
 
     // 2. XỬ LÝ ALERT MODAL
    function showAlert(msg) {
-        // Sửa innerText thành innerHTML để trình duyệt hiểu thẻ <b> và <br>
-        document.getElementById('alertMsg').innerHTML = msg; 
+        document.getElementById('alertMsg').textContent = msg; 
         document.getElementById('alertModal').style.display = 'flex';
     }
     function closeAlert() {

@@ -44,18 +44,18 @@
 
         <?php if(!empty($data['error'])): ?>
             <div style="background: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 20px; border-radius: 5px; text-align: center;">
-                <?php echo $data['error']; ?>
+                <?php echo e($data['error']); ?>
             </div>
         <?php endif; ?>
 
         <div class="form-group">
             <label>Tên Tòa nhà <span style="color:red">*</span></label>
-            <input type="text" name="name" value="<?php echo $data['name']; ?>" placeholder="VD: Landmark 81, Block A..." required>
+            <input type="text" name="name" value="<?php echo e($data['name']); ?>" placeholder="VD: Landmark 81, Block A..." required>
         </div>
 
         <div class="form-group">
             <label>Quy tắc đặt tên phòng (Prefix)</label>
-            <input type="text" name="room_prefix" value="<?php echo $data['room_prefix']; ?>" placeholder="VD: L81 (sẽ thành L81-101)">
+            <input type="text" name="room_prefix" value="<?php echo e($data['room_prefix']); ?>" placeholder="VD: L81 (sẽ thành L81-101)">
             <small style="color: #666; font-weight: normal; margin-top:5px; display:block;">Để trống nếu chỉ muốn dùng số (VD: 101, 102)</small>
         </div>
 
@@ -77,17 +77,17 @@
             <input type="text" id="street_name" placeholder="Số nhà, tên đường cụ thể..." 
                    style="width: 100%; padding: 10px; border: 1px solid #A08358; border-radius: 8px;">
             
-            <input type="hidden" name="address" id="full_address" value="<?php echo $data['address']; ?>">
+            <input type="hidden" name="address" id="full_address" value="<?php echo e($data['address']); ?>">
         </div>
         <div style="display: flex; gap: 20px;">
             <div class="form-group" style="flex: 1;">
                 <label>Tổng số tầng <span style="color:red">*</span></label>
-                <input type="number" name="total_floors" value="<?php echo $data['total_floors']; ?>" min="1" required 
+                <input type="number" name="total_floors" value="<?php echo e($data['total_floors']); ?>" min="1" required 
                        style="text-align: center; font-size: 1.1em; font-weight: bold; color: #CF4B00;">
             </div>
             <div class="form-group" style="flex: 1;">
                 <label>Số tầng hầm</label>
-                <input type="number" name="total_basements" value="<?php echo $data['total_basements']; ?>" min="0"
+                <input type="number" name="total_basements" value="<?php echo e($data['total_basements']); ?>" min="0"
                        style="text-align: center; font-size: 1.1em;">
             </div>
         </div>

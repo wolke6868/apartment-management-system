@@ -122,7 +122,7 @@ function flash($name = '', $message = '', $class = 'success'){
                     <h2 style="color: '.$color.'; margin: 0 0 15px 0; font-size: 1.8em;">'.$title.'</h2>
                     
                     <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; color: #555; margin-bottom: 25px; font-size: 1.1em; border: 1px solid #eee;">
-                        '.$msgContent.'
+                        '.e($msgContent).'
                     </div>
                     
                     <button onclick="document.getElementById(\'msg-flash-modal\').remove();" 

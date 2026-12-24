@@ -26,7 +26,7 @@
 <div class="wrapper main-page">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['building']->id; ?>" style="color: #666; font-weight: 600; text-decoration: none;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['building']->id); ?>" style="color: #666; font-weight: 600; text-decoration: none;">
             <i class="fas fa-arrow-left"></i> Quay lại Tòa nhà
         </a>
     </div>
@@ -35,7 +35,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <div>
                 <h2 style="color: #CF4B00; margin: 0;"><i class="fas fa-clipboard-list"></i> Bảng giá Dịch vụ</h2>
-                <span style="color: #777;">Quản lý các loại phí và tiện ích cho: <b><?php echo $data['building']->name; ?></b></span>
+                <span style="color: #777;">Quản lý các loại phí và tiện ích cho: <b><?php echo e($data['building']->name); ?></b></span>
             </div>
             <button onclick="openModal('add')" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">
                 <i class="fas fa-plus"></i> Thêm dịch vụ
@@ -60,20 +60,21 @@
                 <tbody>
                     <?php foreach($data['services'] as $k => $sv): ?>
                     <tr>
-                        <td><?php echo $k+1; ?></td>
-                        <td style="font-weight: bold;"><?php echo $sv->name; ?></td>
-                        <td style="color: #666; font-size: 0.95em;"><?php echo $sv->description; ?></td>
+                        <td><?php echo e($k+1); ?></td>
+                        <td style="font-weight: bold;"><?php echo e($sv->name); ?></td>
+                        <td style="color: #666; font-size: 0.95em;"><?php echo e($sv->description); ?></td>
                         <td>
                             <span class="price-badge"><?php echo number_format($sv->price); ?></span>
-                            <span class="unit-badge"><?php echo $sv->unit; ?></span>
+                            <span class="unit-badge"><?php echo e($sv->unit); ?></span>
                         </td>
                         <td style="text-align: right;">
-                            <button onclick='openModal("edit", <?php echo json_encode($sv); ?>)' style="border: none; background: none; color: #0d6efd; cursor: pointer; margin-right: 10px;" title="Sửa">
+                            <button data-service="<?php echo e(js($sv)); ?>" onclick="openModal('edit', JSON.parse(this.dataset.service))" style="border: none; background: none; color: #0d6efd; cursor: pointer; margin-right: 10px;" title="Sửa">
                                 <i class="fas fa-edit"></i>
                             </button>
                             
-                            <form action="<?php echo URLROOT; ?>/services/delete/<?php echo $sv->id; ?>" method="POST" class="delete-form" style="display: inline;">
-                                <input type="hidden" name="return_building" value="<?php echo $data['building']->id; ?>">
+                            <form action="<?php echo URLROOT; ?>/services/delete/<?php echo e($sv->id); ?>" method="POST" class="delete-form" style="display: inline;">
+                                <?php Csrf::field(); ?>
+                                <input type="hidden" name="return_building" value="<?php echo e($data['building']->id); ?>">
                                 <button type="submit" style="border: none; background: none; color: #dc3545; cursor: pointer;" title="Xóa">
                                     <i class="fas fa-trash"></i>
                                 </button>
@@ -95,7 +96,8 @@
         </div>
 
         <form id="svForm" action="" method="POST">
-            <input type="hidden" name="building_id" value="<?php echo $data['building']->id; ?>">
+            <?php Csrf::field(); ?>
+            <input type="hidden" name="building_id" value="<?php echo e($data['building']->id); ?>">
             <input type="hidden" name="id" id="sv_id">
 
             <div class="form-group">

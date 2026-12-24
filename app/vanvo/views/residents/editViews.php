@@ -1,6 +1,6 @@
 <?php require_once APPROOT . '/views/inc/header.php'; ?>
 
-<?php $bid = isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>
+<?php $bid = Auth::id($_GET['building_id'] ?? null) ?? ''; ?>
 
 <style>
     /* CSS FORM CHUẨN */
@@ -26,7 +26,7 @@
 <div class="wrapper main-page" style="max-width: 800px;">
     
     <div style="margin-bottom: 20px;">
-       <a href="<?php echo $bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'; ?>" 
+       <a href="<?php echo e($bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'); ?>" 
            style="color: #666; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center;">
             <i class="fas fa-arrow-left" style="margin-right: 5px;"></i> Quay lại danh sách
         </a>
@@ -39,36 +39,37 @@
             <p style="color: #777; margin-top: 5px;">Cập nhật thông tin cá nhân và tài khoản liên lạc</p>
         </div>
 
-        <form action="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['resident']->id; ?>" method="post">
+        <form action="<?php echo URLROOT; ?>/residents/edit/<?php echo e($data['resident']->id); ?>" method="post">
+            <?php Csrf::field(); ?>
             
-            <input type="hidden" name="building_id" value="<?php echo $bid; ?>">
+            <input type="hidden" name="building_id" value="<?php echo e($bid); ?>">
             
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>Họ và tên <span style="color: red">*</span></label>
-                    <input type="text" name="fullname" value="<?php echo $data['resident']->fullname; ?>" class="form-control" required>
+                    <input type="text" name="fullname" value="<?php echo e($data['resident']->fullname); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">
                     <label>Số điện thoại (Login ID) <span style="color: red">*</span></label>
-                    <input type="text" name="phone" value="<?php echo $data['resident']->phone; ?>" class="form-control" required>
+                    <input type="text" name="phone" value="<?php echo e($data['resident']->phone); ?>" class="form-control" required>
                 </div>
             </div>
 
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>CCCD / CMND <span style="color: red">*</span></label>
-                    <input type="text" name="id_card" value="<?php echo $data['resident']->id_card; ?>" class="form-control" required>
+                    <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">
                     <label>Email liên hệ <span style="color: red">*</span></label>
-                    <input type="email" name="email" value="<?php echo $data['resident']->email; ?>" class="form-control" required>
+                    <input type="email" name="email" value="<?php echo e($data['resident']->email); ?>" class="form-control" required>
                 </div>
             </div>
 
             <div class="row-input">
                 <div class="col-input form-group">
                     <label>Ngày sinh</label>
-                    <input type="date" name="dob" value="<?php echo $data['resident']->dob; ?>" class="form-control">
+                    <input type="date" name="dob" value="<?php echo e($data['resident']->dob); ?>" class="form-control">
                 </div>
                 <div class="col-input form-group">
                     <label>Giới tính</label>
@@ -121,7 +122,7 @@
                 </div>
 
                 <div style="display: flex; gap: 15px;">
-                    <a href="<?php echo $bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'; ?>" class="btn-cancel">
+                    <a href="<?php echo e($bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'); ?>" class="btn-cancel">
                         <i class="fas fa-times"></i> Hủy bỏ
                     </a>
                     
@@ -133,8 +134,9 @@
 
         </form>
         
-        <form id="deleteForm" action="<?php echo URLROOT; ?>/residents/delete/<?php echo $data['resident']->id; ?>" method="post">
-            <input type="hidden" name="return_building" value="<?php echo $bid; ?>">
+        <form id="deleteForm" action="<?php echo URLROOT; ?>/residents/delete/<?php echo e($data['resident']->id); ?>" method="post">
+            <?php Csrf::field(); ?>
+            <input type="hidden" name="return_building" value="<?php echo e($bid); ?>">
         </form>
 
     </div>

@@ -4,7 +4,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
     require_once APPROOT . '/views/inc/header.php';
     echo "Access Denied"; return;
 }
-$bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
+$bid = Auth::id($_GET['building_id'] ?? null) ?? '';
 ?>
 
 <!DOCTYPE html>
@@ -138,35 +138,36 @@ $bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
 
             <?php flash('msg_flash'); ?>
 
-            <form action="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['resident']->id; ?>" method="post">
-                <input type="hidden" name="building_id" value="<?php echo $bid; ?>">
+            <form action="<?php echo URLROOT; ?>/residents/edit/<?php echo e($data['resident']->id); ?>" method="post">
+                <?php Csrf::field(); ?>
+                <input type="hidden" name="building_id" value="<?php echo e($bid); ?>">
                 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Họ và tên <span>*</span></label>
-                        <input type="text" name="fullname" value="<?php echo $data['resident']->fullname; ?>" class="form-control" required>
+                        <input type="text" name="fullname" value="<?php echo e($data['resident']->fullname); ?>" class="form-control" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Số điện thoại (Login ID) <span>*</span></label>
-                        <input type="text" name="phone" value="<?php echo $data['resident']->phone; ?>" class="form-control" required>
+                        <input type="text" name="phone" value="<?php echo e($data['resident']->phone); ?>" class="form-control" required>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">CCCD / CMND <span>*</span></label>
-                        <input type="text" name="id_card" value="<?php echo $data['resident']->id_card; ?>" class="form-control" required>
+                        <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Email liên hệ <span>*</span></label>
-                        <input type="email" name="email" value="<?php echo $data['resident']->email; ?>" class="form-control" required>
+                        <input type="email" name="email" value="<?php echo e($data['resident']->email); ?>" class="form-control" required>
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Ngày sinh</label>
-                        <input type="date" name="dob" value="<?php echo $data['resident']->dob; ?>" class="form-control">
+                        <input type="date" name="dob" value="<?php echo e($data['resident']->dob); ?>" class="form-control">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Giới tính</label>
@@ -217,7 +218,7 @@ $bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
                     </button>
 
                     <div style="display: flex; gap: 15px;">
-                        <a href="<?php echo $bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'; ?>" class="btn-cancel">
+                        <a href="<?php echo e($bid ? URLROOT . '/residents?building_id=' . $bid : URLROOT . '/apartments'); ?>" class="btn-cancel">
                             <i class="fas fa-times"></i> Hủy bỏ
                         </a>
                         <button type="submit" class="btn-save">
@@ -228,12 +229,13 @@ $bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
 
             </form>
             
-            <form id="deleteForm" action="<?php echo URLROOT; ?>/residents/delete/<?php echo $data['resident']->id; ?>" method="post">
-                <input type="hidden" name="return_building" value="<?php echo $bid; ?>">
+            <form id="deleteForm" action="<?php echo URLROOT; ?>/residents/delete/<?php echo e($data['resident']->id); ?>" method="post">
+                <?php Csrf::field(); ?>
+                <input type="hidden" name="return_building" value="<?php echo e($bid); ?>">
             </form>
 
             <?php if (Auth::isAdmin()): ?>
-            <form action="<?php echo URLROOT; ?>/residents/reset_account/<?php echo $data['resident']->id; ?>" method="post"
+            <form action="<?php echo URLROOT; ?>/residents/reset_account/<?php echo e($data['resident']->id); ?>" method="post"
                   style="margin-top: 15px;" onsubmit="return confirm('Cấp mật khẩu tạm thời mới cho tài khoản của cư dân này?');">
                 <?php Csrf::field(); ?>
                 <button type="submit" class="btn-cancel"><i class="fas fa-key"></i> Kích hoạt / đặt lại mật khẩu đăng nhập</button>

@@ -4,7 +4,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo isset($data['title']) ? $data['title'] : SITENAME; ?></title>
+    <title><?php echo e(isset($data['title']) ? $data['title'] : SITENAME); ?></title>
     
     <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -47,7 +47,7 @@
 
                 <div class="user-info">
                     <span style="margin-right: 15px;">
-                        Xin chào, <b><?php echo $_SESSION['user_name']; ?></b>
+                        Xin chào, <b><?php echo e($_SESSION['user_name']); ?></b>
                     </span>
                     <form action="<?php echo URLROOT; ?>/users/logout" method="post" style="display:inline; margin:0;">
                         <?php Csrf::field(); ?>

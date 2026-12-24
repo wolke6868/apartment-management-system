@@ -181,20 +181,20 @@
                             <?php 
                                 $b_img = MediaStorage::buildingUrl($b->id, $b->image);
                             ?>
-                            <img src="<?php echo $b_img; ?>" alt="<?php echo $b->name; ?>">
+                            <img src="<?php echo e($b_img); ?>" alt="<?php echo e($b->name); ?>">
                         </div>
                         <div class="card-body">
-                            <div class="b-name"><?php echo $b->name; ?></div>
+                            <div class="b-name"><?php echo e($b->name); ?></div>
                             <div class="b-info">
-                                <i class="fas fa-map-marker-alt"></i> <?php echo $b->address; ?>
+                                <i class="fas fa-map-marker-alt"></i> <?php echo e($b->address); ?>
                             </div>
                             <div class="b-info">
-                                <i class="fas fa-layer-group"></i> <?php echo $b->total_floors; ?> Tầng 
+                                <i class="fas fa-layer-group"></i> <?php echo e($b->total_floors); ?> Tầng 
                                 <span style="margin: 0 5px;">|</span> 
-                                <i class="fas fa-dungeon"></i> <?php echo $b->total_basements; ?> Hầm
+                                <i class="fas fa-dungeon"></i> <?php echo e($b->total_basements); ?> Hầm
                             </div>
                             
-                            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $b->id; ?>" class="btn-view">
+                            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($b->id); ?>" class="btn-view">
                                 <i class="fas fa-door-open"></i> Xem Danh sách Phòng
                             </a>
                         </div>

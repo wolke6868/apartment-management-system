@@ -43,18 +43,26 @@
 <div class="wrapper main-page">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['building']->id; ?>" style="color: #666; font-weight: 600; text-decoration: none;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['building']->id); ?>" style="color: #666; font-weight: 600; text-decoration: none;">
             <i class="fas fa-arrow-left"></i> Quay lại Sơ đồ tòa nhà
         </a>
     </div>
 
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-        <h2 style="color: #CF4B00; margin: 0;"><i class="fas fa-parking"></i> Quản lý Hầm - <?php echo $data['building']->name; ?></h2>
+        <h2 style="color: #CF4B00; margin: 0;"><i class="fas fa-parking"></i> Quản lý Hầm - <?php echo e($data['building']->name); ?></h2>
         <div style="background: #e9ecef; padding: 8px 15px; border-radius: 20px; color: #555; font-weight: 600;">
-            <i class="fas fa-layer-group"></i> Tổng số hầm: <?php echo $data['building']->total_basements; ?>
+            <i class="fas fa-layer-group"></i> Tổng số hầm: <?php echo e($data['building']->total_basements); ?>
         </div>
     </div>
 
+    <?php if(count($data['basements']) < (int)$data['building']->total_basements): ?>
+        <form method="POST" style="margin-bottom: 20px;">
+            <?php Csrf::field(); ?>
+            <button type="submit" name="sync_basements" value="1" style="width: auto; padding: 10px 20px; background: #6f42c1; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                <i class="fas fa-sync"></i> Khởi tạo/Đồng bộ hầm xe
+            </button>
+        </form>
+    <?php endif; ?>
     <?php if(empty($data['basements'])): ?>
         <div style="text-align: center; color: #999; padding: 50px;">Tòa nhà này chưa khai báo tầng hầm nào.</div>
     <?php else: ?>
@@ -64,33 +72,33 @@
                 <div class="basement-card">
                     <div class="basement-header">
                         <h4 class="basement-title">
-                            <i class="fas fa-warehouse" style="color: #6f42c1; margin-right: 8px;"></i> <?php echo $base->name; ?>
+                            <i class="fas fa-warehouse" style="color: #6f42c1; margin-right: 8px;"></i> <?php echo e($base->name); ?>
                         </h4>
-                        <button class="btn-config-sm" onclick='openConfigModal(<?php echo json_encode($base); ?>)'>
+                        <button class="btn-config-sm" data-base="<?php echo e(js($base)); ?>" onclick="openConfigModal(JSON.parse(this.dataset.base))">
                             <i class="fas fa-cog"></i> Thiết lập
                         </button>
                     </div>
 
                     <div class="vehicle-section">
                         
-                        <div class="v-box" onclick="showVehicleList(<?php echo $base->id; ?>, 'motorbike', '<?php echo $base->name; ?>')">
+                        <div class="v-box" data-name="<?php echo e($base->name); ?>" onclick="showVehicleList(<?php echo (int)$base->id; ?>, 'motorbike', this.dataset.name)">
                             <i class="fas fa-motorcycle v-icon"></i>
                             <div class="v-count">
-                                <?php echo $base->current_bikes; ?> <span class="v-total">/ <?php echo $base->max_motorbikes; ?></span>
+                                <?php echo e($base->current_bikes); ?> <span class="v-total">/ <?php echo e($base->max_motorbikes); ?></span>
                             </div>
                             <div class="pg-bar <?php echo ($base->percent_bikes >= 100) ? 'full' : ''; ?>">
-                                <div class="pg-fill" style="width: <?php echo $base->percent_bikes; ?>%;"></div>
+                                <div class="pg-fill" style="width: <?php echo e($base->percent_bikes); ?>%;"></div>
                             </div>
                             <span class="is-set">Phí: <?php echo number_format($base->fee_motorbike); ?> đ/tháng</span>
                         </div>
 
-                        <div class="v-box" onclick="showVehicleList(<?php echo $base->id; ?>, 'car', '<?php echo $base->name; ?>')">
+                        <div class="v-box" data-name="<?php echo e($base->name); ?>" onclick="showVehicleList(<?php echo (int)$base->id; ?>, 'car', this.dataset.name)">
                             <i class="fas fa-car v-icon"></i>
                             <div class="v-count">
-                                <?php echo $base->current_cars; ?> <span class="v-total">/ <?php echo $base->max_cars; ?></span>
+                                <?php echo e($base->current_cars); ?> <span class="v-total">/ <?php echo e($base->max_cars); ?></span>
                             </div>
                             <div class="pg-bar <?php echo ($base->percent_cars >= 100) ? 'full' : ''; ?>">
-                                <div class="pg-fill" style="width: <?php echo $base->percent_cars; ?>%;"></div>
+                                <div class="pg-fill" style="width: <?php echo e($base->percent_cars); ?>%;"></div>
                             </div>
                             <span class="is-set">Phí: <?php echo number_format($base->fee_car); ?> đ/tháng</span>
                         </div>
@@ -111,6 +119,7 @@
             <span onclick="document.getElementById('configModal').style.display='none'" style="cursor: pointer; font-size: 1.5em;">&times;</span>
         </div>
         <form method="POST">
+            <?php Csrf::field(); ?>
             <input type="hidden" name="basement_id" id="cfg_id">
             <div style="display: flex; gap: 30px;">
                 <div style="flex:1; background: #f8f9fa; padding: 20px; border-radius: 10px;">
@@ -163,7 +172,7 @@
 
 <script>
     // Dữ liệu PHP truyền xuống JS
-    var basementsData = <?php echo json_encode($data['basements']); ?>;
+    var basementsData = <?php echo js($data['basements']); ?>;
 
     // 1. Mở cấu hình
     function openConfigModal(baseData) {
@@ -194,24 +203,22 @@
 
         if(vehicles.length > 0) {
             document.getElementById('list_empty').style.display = 'none';
-            vehicles.forEach(v => {
-                var row = `
-                    <tr>
-                        <td style="font-weight:bold;">
-    <span style="border: 2px solid #333; padding: 2px 8px; border-radius: 4px; color: #333;">
-        ${v.license_plate}
-    </span>
-</td>
-                        <td>${v.brand}</td>
-                        <td>
-                            ${v.fullname}<br>
-                            <small style="color:#888">${v.phone}</small>
-                        </td>
-                        <td><span class="badge-room">${v.full_room_name || 'Chưa rõ'}</span></td>
-                        <td style="font-size:0.85em; color:#666;">${v.created_at.substring(0, 10)}</td>
-                    </tr>
-                `;
-                tbody.innerHTML += row;
+            vehicles.forEach(function (v) {
+                var tr = tbody.appendChild(document.createElement('tr'));
+                var add = function (parent, tag, text) {
+                    var node = parent.appendChild(document.createElement(tag));
+                    node.textContent = text === null || text === undefined ? '' : text;
+                    return node;
+                };
+                var plateCell = add(tr, 'td', '');
+                plateCell.style.fontWeight = 'bold';
+                add(plateCell, 'span', v.license_plate).setAttribute('style', 'border: 2px solid #333; padding: 2px 8px; border-radius: 4px; color: #333;');
+                add(tr, 'td', v.brand);
+                var owner = add(tr, 'td', v.fullname);
+                owner.appendChild(document.createElement('br'));
+                add(owner, 'small', v.phone).style.color = '#888';
+                add(add(tr, 'td', ''), 'span', v.full_room_name || 'Chưa rõ').className = 'badge-room';
+                add(tr, 'td', String(v.created_at || '').substring(0, 10)).setAttribute('style', 'font-size:0.85em; color:#666;');
             });
         } else {
             document.getElementById('list_empty').style.display = 'block';

@@ -4,7 +4,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
     require_once APPROOT . '/views/inc/header.php';
     echo "Access Denied"; return;
 }
-$building_id = $_GET['building_id'] ?? '';
+$building_id = Auth::id($_GET['building_id'] ?? null) ?? '';
 ?>
 
 <!DOCTYPE html>
@@ -119,7 +119,7 @@ $building_id = $_GET['building_id'] ?? '';
 
             <form action="<?php echo URLROOT; ?>/residents/import" method="POST" enctype="multipart/form-data">
                 <?php Csrf::field(); ?>
-                <input type="hidden" name="return_building" value="<?php echo $building_id; ?>">
+                <input type="hidden" name="return_building" value="<?php echo e($building_id); ?>">
                 
                 <div class="file-upload-box">
                     <span class="file-label" id="fileLabel">Chọn file .csv</span>
@@ -132,7 +132,7 @@ $building_id = $_GET['building_id'] ?? '';
             </form>
             
             <div style="margin-top: 15px;">
-                <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo $building_id; ?>" style="color: #999; text-decoration: none; font-size: 0.9rem;">Hủy bỏ</a>
+                <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e($building_id); ?>" style="color: #999; text-decoration: none; font-size: 0.9rem;">Hủy bỏ</a>
             </div>
         </div>
 

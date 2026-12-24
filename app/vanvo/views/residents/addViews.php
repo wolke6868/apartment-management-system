@@ -50,7 +50,7 @@
 <div class="wrapper main-page" style="max-width: 800px;">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>" 
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e(Auth::id($_GET['building_id'] ?? null) ?? ''); ?>" 
            style="color: #666; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center;">
             <i class="fas fa-arrow-left" style="margin-right: 5px;"></i> Quay lại danh sách
         </a>
@@ -63,7 +63,8 @@
             <p style="color: #777; margin-top: 5px;">Tạo hồ sơ cư dân mới (Chưa gán phòng)</p>
         </div>
 
-        <form action="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>" method="post">
+        <form action="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo e(Auth::id($_GET['building_id'] ?? null) ?? ''); ?>" method="post">
+            <?php Csrf::field(); ?>
             
             <div class="row-input">
                 <div class="col-input form-group">
@@ -106,7 +107,7 @@
             </div>
 
             <div class="btn-group">
-                <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>" class="btn-cancel">
+                <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e(Auth::id($_GET['building_id'] ?? null) ?? ''); ?>" class="btn-cancel">
                     <i class="fas fa-times"></i> Hủy bỏ
                 </a>
                 <button type="submit" class="btn-save">

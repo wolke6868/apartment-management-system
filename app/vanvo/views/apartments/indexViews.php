@@ -58,25 +58,25 @@
     // Kiểm tra nếu có ảnh trong DB thì dùng, không thì dùng ảnh mặc định
     $imgSrc = MediaStorage::buildingUrl($b->id, $b->image);
 ?>
-<img src="<?php echo $imgSrc; ?>" class="card-img-top" alt="Ảnh tòa nhà">
+<img src="<?php echo e($imgSrc); ?>" class="card-img-top" alt="Ảnh tòa nhà">
                 <div class="card-body">
-                    <h3 class="card-title"><?php echo $b->name; ?></h3>
+                    <h3 class="card-title"><?php echo e($b->name); ?></h3>
                     
                     <div class="card-info">
                         <i class="fas fa-map-marker-alt"></i> 
-                        <?php echo $b->address ? $b->address : 'Chưa cập nhật địa chỉ'; ?>
+                        <?php echo e($b->address ? $b->address : 'Chưa cập nhật địa chỉ'); ?>
                     </div>
                     
                     <div style="display: flex; gap: 15px; margin-top: 10px;">
                         <div class="card-info">
-                            <i class="fas fa-layer-group"></i> <?php echo $b->total_floors; ?> Tầng
+                            <i class="fas fa-layer-group"></i> <?php echo e($b->total_floors); ?> Tầng
                         </div>
                         <div class="card-info">
-                            <i class="fas fa-dungeon"></i> <?php echo $b->total_basements; ?> Hầm
+                            <i class="fas fa-dungeon"></i> <?php echo e($b->total_basements); ?> Hầm
                         </div>
                     </div>
 
-                    <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $b->id; ?>" class="btn-buy" style="margin-top: auto; text-align: center; display: block;">
+                    <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($b->id); ?>" class="btn-buy" style="margin-top: auto; text-align: center; display: block;">
                         <i class="fas fa-door-open"></i> Xem Danh sách Phòng
                     </a>
                 </div>
@@ -106,7 +106,7 @@
                     <i class="fas fa-door-open"></i> Danh sách Phòng - 
                     <?php 
                         foreach($data['buildings'] as $b) {
-                            if($b->id == $data['filter_id']) { echo $b->name; break; }
+                            if($b->id == $data['filter_id']) { echo e($b->name); break; }
                         }
                     ?>
                 </h2>
@@ -118,25 +118,25 @@
     <input type="text" id="roomSearch" placeholder="Tìm phòng..." 
            style="padding: 10px 15px; border: 1px solid #ddd; border-radius: 20px; outline: none; width: 200px;">
     
-    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo $data['filter_id']; ?>" 
+    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e($data['filter_id']); ?>" 
        class="btn1" 
        style="background: #17a2b8; border: 1px solid #117a8b; min-width: 130px; text-align: center; color: white; padding: 10px; text-decoration: none; border-radius: 5px; display: inline-block;">
         <i class="fas fa-users"></i> Cư dân
     </a>
 
-    <a href="<?php echo URLROOT; ?>/apartments/basement?building_id=<?php echo $data['filter_id']; ?>" 
+    <a href="<?php echo URLROOT; ?>/apartments/basement?building_id=<?php echo e($data['filter_id']); ?>" 
        class="btn1" 
        style="background: #6f42c1; border: 1px solid #5a32a3; min-width: 130px; text-align: center; color: white; padding: 10px; text-decoration: none; border-radius: 5px; display: inline-block;">
         <i class="fas fa-parking"></i> Quản lý Hầm
     </a>
 
-   <a href="<?php echo URLROOT; ?>/services?building_id=<?php echo $data['filter_id']; ?>" 
+   <a href="<?php echo URLROOT; ?>/services?building_id=<?php echo e($data['filter_id']); ?>" 
        class="btn1" 
        style="background: #20c997; border: 1px solid #1aa179; min-width: 130px; text-align: center; color: white; padding: 10px; text-decoration: none; border-radius: 5px; display: inline-block;">
         <i class="fas fa-concierge-bell"></i> Dịch vụ
     </a>
 
-    <a href="<?php echo URLROOT; ?>/apartments/add_bulk?building_id=<?php echo $data['filter_id']; ?>" 
+    <a href="<?php echo URLROOT; ?>/apartments/add_bulk?building_id=<?php echo e($data['filter_id']); ?>" 
        class="btn1"
        style="background: #28a745; border: 1px solid #1e7e34; min-width: 130px; text-align: center; color: white; padding: 10px; text-decoration: none; border-radius: 5px; display: inline-block;">
         <i class="fas fa-plus-circle"></i> Tạo phòng
@@ -198,15 +198,15 @@
         }
     ?>
 
-    <div class="room-card item-room" style="background: <?php echo $bgColor; ?>; border: 2px solid <?php echo $borderColor; ?>; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s; position: relative; margin-bottom: 20px;">
+    <div class="room-card item-room" style="background: <?php echo e($bgColor); ?>; border: 2px solid <?php echo e($borderColor); ?>; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s; position: relative; margin-bottom: 20px;">
         
         <div style="padding: 15px; border-bottom: 1px solid rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; color: <?php echo $textColor; ?>; font-size: 1.3em; font-weight: 800;">
-                <?php echo $a->full_room_name; ?>
+            <h3 style="margin: 0; color: <?php echo e($textColor); ?>; font-size: 1.3em; font-weight: 800;">
+                <?php echo e($a->full_room_name); ?>
             </h3>
             <div style="text-align: right;">
-                <span style="display: block; font-size: 0.85em; font-weight: bold; color: <?php echo $textColor; ?>;">
-                    <i class="fas <?php echo $iconStatus; ?>"></i> <?php echo $statusText; ?>
+                <span style="display: block; font-size: 0.85em; font-weight: bold; color: <?php echo e($textColor); ?>;">
+                    <i class="fas <?php echo e($iconStatus); ?>"></i> <?php echo e($statusText); ?>
                 </span>
             </div>
         </div>
@@ -214,31 +214,31 @@
         <div style="padding: 15px; flex: 1; color: #444;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
                 <span><i class="fas fa-layer-group" style="width: 20px; opacity: 0.6;"></i> Tầng:</span>
-                <b><?php echo $a->floor_number; ?></b>
+                <b><?php echo e($a->floor_number); ?></b>
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
                 <span><i class="fas fa-vector-square" style="width: 20px; opacity: 0.6;"></i> Loại:</span>
-                <b><?php echo $a->room_type; ?></b>
+                <b><?php echo e($a->room_type); ?></b>
             </div>
             
             <div style="margin-top: 15px; padding-top: 10px; border-top: 1px dashed rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 0.9em;">Giá thuê:</span>
-                <b style="font-size: 1.2em; color: <?php echo $textColor; ?>;"><?php echo number_format($a->rent_price); ?> đ</b>
+                <b style="font-size: 1.2em; color: <?php echo e($textColor); ?>;"><?php echo number_format($a->rent_price); ?> đ</b>
             </div>
         </div>
 
         <div style="padding: 10px; background: rgba(255,255,255,0.6); display: flex; gap: 8px;">
             
-            <a href="<?php echo URLROOT; ?>/apartments/edit/<?php echo $a->id; ?>" style="flex: 1; background: white; border: 1px solid <?php echo $borderColor; ?>; color: <?php echo $textColor; ?>; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: 600;" title="Sửa thông tin phòng">
+            <a href="<?php echo URLROOT; ?>/apartments/edit/<?php echo e($a->id); ?>" style="flex: 1; background: white; border: 1px solid <?php echo e($borderColor); ?>; color: <?php echo e($textColor); ?>; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: 600;" title="Sửa thông tin phòng">
                 <i class="fas fa-pen"></i> Sửa
             </a>
 
             <?php if($a->status == 'available'): ?>
-                <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo $a->id; ?>" style="flex: 2; background: <?php echo $borderColor; ?>; color: white; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($a->id); ?>" style="flex: 2; background: <?php echo e($borderColor); ?>; color: white; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
                     <i class="fas fa-user-plus"></i> Thêm Cư Dân
                 </a>
             <?php elseif($a->status == 'rented' || $a->status == 'debt'): ?>
-                <a href="<?php echo URLROOT; ?>/residents/detail/<?php echo $a->id; ?>" style="flex: 2; background: <?php echo $borderColor; ?>; color: white; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: bold;">
+                <a href="<?php echo URLROOT; ?>/residents/detail/<?php echo e($a->id); ?>" style="flex: 2; background: <?php echo e($borderColor); ?>; color: white; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: bold;">
                     <i class="fas fa-file-invoice-dollar"></i> Quản lý & Thu tiền
                 </a>
             <?php else: ?>

@@ -101,8 +101,8 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             <form action="" method="GET">
                 <select name="building_id" class="building-select" onchange="this.form.submit()">
                     <?php foreach($data['buildings'] as $b): ?>
-                        <option value="<?php echo $b->id; ?>" <?php echo ($data['filter_id'] == $b->id) ? 'selected' : ''; ?>>
-                            <?php echo $b->name; ?>
+                        <option value="<?php echo e($b->id); ?>" <?php echo ($data['filter_id'] == $b->id) ? 'selected' : ''; ?>>
+                            <?php echo e($b->name); ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -114,7 +114,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             <div class="left-panel">
                 <div class="stats-card">
                     <div style="background: #FFCDD2; color: #C62828; padding: 10px 20px; border-radius: 30px; display: inline-block; font-weight: bold; margin-bottom: 20px;">
-                        Tổng số: <?php echo $data['stats']['total'] ?? 0; ?>
+                        Tổng số: <?php echo e($data['stats']['total'] ?? 0); ?>
                     </div>
                     
                     <div style="height: 250px; position: relative; display: flex; justify-content: center;">
@@ -122,10 +122,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                     </div>
                     
                     <div style="margin-top: 20px; text-align: left; font-size: 0.9rem; line-height: 1.8;">
-                        <p><i class="fas fa-circle" style="color: #2ecc71;"></i> Trống: <b><?php echo $data['stats']['empty'] ?? 0; ?></b></p>
-                        <p><i class="fas fa-circle" style="color: #f1c40f;"></i> Bảo trì: <b><?php echo $data['stats']['maintenance'] ?? 0; ?></b></p>
-                        <p><i class="fas fa-circle" style="color: #3498db;"></i> Đã thu: <b><?php echo $data['stats']['paid'] ?? 0; ?></b></p>
-                        <p><i class="fas fa-circle" style="color: #e74c3c;"></i> Chưa thu: <b><?php echo $data['stats']['unpaid'] ?? 0; ?></b></p>
+                        <p><i class="fas fa-circle" style="color: #2ecc71;"></i> Trống: <b><?php echo e($data['stats']['empty'] ?? 0); ?></b></p>
+                        <p><i class="fas fa-circle" style="color: #f1c40f;"></i> Bảo trì: <b><?php echo e($data['stats']['maintenance'] ?? 0); ?></b></p>
+                        <p><i class="fas fa-circle" style="color: #3498db;"></i> Đã thu: <b><?php echo e($data['stats']['paid'] ?? 0); ?></b></p>
+                        <p><i class="fas fa-circle" style="color: #e74c3c;"></i> Chưa thu: <b><?php echo e($data['stats']['unpaid'] ?? 0); ?></b></p>
                     </div>
                 </div>
             </div>
@@ -155,36 +155,36 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                                 }
                             ?>
                             
-                            <div class="apt-card <?php echo $statusClass; ?> item-room">
+                            <div class="apt-card <?php echo e($statusClass); ?> item-room">
                                 <div class="apt-header">
-                                    <span><?php echo $apt->full_room_name; ?></span>
+                                    <span><?php echo e($apt->full_room_name); ?></span>
                                     <span style="font-size: 0.8em; opacity: 0.7; font-weight: normal;">
-                                        <i class="fas fa-tag"></i> <?php echo $apt->room_type; ?>
+                                        <i class="fas fa-tag"></i> <?php echo e($apt->room_type); ?>
                                     </span>
                                 </div>
                                 
                                 <div class="apt-info">
-                                    <div><i class="fas fa-ruler-combined" style="width: 20px; text-align:center;"></i> <?php echo $apt->area; ?> m²</div>
-                                    <div><i class="fas fa-layer-group" style="width: 20px; text-align:center;"></i> Tầng <?php echo $apt->floor_number; ?></div>
+                                    <div><i class="fas fa-ruler-combined" style="width: 20px; text-align:center;"></i> <?php echo e($apt->area); ?> m²</div>
+                                    <div><i class="fas fa-layer-group" style="width: 20px; text-align:center;"></i> Tầng <?php echo e($apt->floor_number); ?></div>
                                     
                                     <div style="margin-top: 5px; font-weight: bold; color: #555;">
-                                        Trạng thái: <?php echo $statusText; ?>
+                                        Trạng thái: <?php echo e($statusText); ?>
                                     </div>
                                 </div>
                                 
                                 <div class="apt-price"><?php echo number_format($apt->rent_price); ?> đ</div>
 
                                 <div class="action-container">
-                                    <a href="<?php echo URLROOT; ?>/apartments/edit/<?php echo $apt->id; ?>" class="btn-action btn-edit" title="Sửa thông tin">
+                                    <a href="<?php echo URLROOT; ?>/apartments/edit/<?php echo e($apt->id); ?>" class="btn-action btn-edit" title="Sửa thông tin">
                                         <i class="fas fa-pen"></i> Sửa
                                     </a>
 
                                     <?php if($apt->status == 'available'): ?>
-                                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo $apt->id; ?>" class="btn-action btn-main btn-green">
+                                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($apt->id); ?>" class="btn-action btn-main btn-green">
                                             <i class="fas fa-user-plus"></i> Thêm Cư Dân
                                         </a>
                                     <?php elseif($apt->status == 'rented' || $apt->status == 'debt'): ?>
-                                        <a href="<?php echo URLROOT; ?>/residents/detail/<?php echo $apt->id; ?>" class="btn-action btn-main btn-blue">
+                                        <a href="<?php echo URLROOT; ?>/residents/detail/<?php echo e($apt->id); ?>" class="btn-action btn-main btn-blue">
                                             <i class="fas fa-file-invoice-dollar"></i> Quản lý
                                         </a>
                                     <?php else: ?>
@@ -206,10 +206,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
     <script>
         const ctx = document.getElementById('statusChart').getContext('2d');
         const dataStats = {
-            empty: <?php echo $data['stats']['empty'] ?? 0; ?>,
-            maint: <?php echo $data['stats']['maintenance'] ?? 0; ?>,
-            paid: <?php echo $data['stats']['paid'] ?? 0; ?>,
-            unpaid: <?php echo $data['stats']['unpaid'] ?? 0; ?>
+            empty: <?php echo js((int)($data['stats']['empty'] ?? 0)); ?>,
+            maint: <?php echo js((int)($data['stats']['maintenance'] ?? 0)); ?>,
+            paid: <?php echo js((int)($data['stats']['paid'] ?? 0)); ?>,
+            unpaid: <?php echo js((int)($data['stats']['unpaid'] ?? 0)); ?>
         };
 
         new Chart(ctx, {

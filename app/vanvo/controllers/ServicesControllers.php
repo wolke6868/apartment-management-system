@@ -50,13 +50,7 @@ class ServicesControllers extends Controller {
     public function add() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $building = Auth::requireBuilding($_POST['building_id'] ?? null);
-            $data = [
-                'building_id' => (int)$building->id,
-                'name' => trim($_POST['name']),
-                'description' => trim($_POST['description']),
-                'price' => str_replace(',', '', $_POST['price']), // Xử lý nếu nhập dấu phẩy
-                'unit' => $_POST['unit']
-            ];
+            $data = ['building_id' => (int)$building->id] + $this->serviceFields((int)$building->id);
 
             if ($this->serviceModel->addService($data)) {
                 flash('msg_flash', 'Thêm dịch vụ thành công!', 'success');
@@ -74,13 +68,7 @@ class ServicesControllers extends Controller {
             $building_id = (int)$service->building_id;
             // The form's building_id must match the service: a service never moves between buildings.
             Auth::allow(Auth::id($_POST['building_id'] ?? null) === $building_id);
-            $data = [
-                'id' => (int)$service->id,
-                'name' => trim($_POST['name']),
-                'description' => trim($_POST['description']),
-                'price' => str_replace(',', '', $_POST['price']),
-                'unit' => $_POST['unit']
-            ];
+            $data = ['id' => (int)$service->id] + $this->serviceFields($building_id);
 
             if ($this->serviceModel->updateService($data)) {
                 flash('msg_flash', 'Cập nhật thành công!', 'success');
@@ -89,6 +77,23 @@ class ServicesControllers extends Controller {
             }
             header('location: ' . URLROOT . '/services?building_id=' . $building_id);
         }
+    }
+
+    /** Checked name, description, price and unit; goes back with a message when one is not acceptable. */
+    private function serviceFields($building_id) {
+        $price = $_POST['price'] ?? null;
+        $description = $_POST['description'] ?? '';
+        $fields = [
+            'name' => Input::text($_POST['name'] ?? null, 100),
+            'description' => is_string($description) ? trim($description) : null,
+            'price' => Input::amount(is_string($price) ? str_replace(',', '', $price) : null, 9999999999), // Xử lý nếu nhập dấu phẩy
+            'unit' => Input::text($_POST['unit'] ?? null, 20)
+        ];
+        if (in_array(null, $fields, true)) {
+            flash('msg_flash', 'Lỗi: tên, giá hoặc đơn vị dịch vụ không hợp lệ.', 'error');
+            $this->redirect('/services?building_id=' . $building_id);
+        }
+        return $fields;
     }
 
     // XỬ LÝ XÓA
