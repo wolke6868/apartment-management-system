@@ -96,7 +96,7 @@
 
     <div class="sidebar">
         <div class="avatar-container">
-             <img src="<?php echo URLROOT . '/public/images/avatars/' . ($data['user']->avatar ?? 'default_user.png'); ?>" 
+             <img src="<?php echo MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar); ?>" 
                   onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
         </div>
 
@@ -123,16 +123,17 @@
             <?php flash('msg_flash'); ?>
 
             <form action="<?php echo URLROOT; ?>/users/profile" method="POST" enctype="multipart/form-data">
+                <?php Csrf::field(); ?>
 
                 <div class="file-upload-wrapper">
-                    <img src="<?php echo URLROOT . '/public/images/avatars/' . ($data['user']->avatar ?? 'default_user.png'); ?>" 
+                    <img src="<?php echo MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar); ?>" 
                          class="preview-img" id="preview"
                          onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
                     <br>
                     <label for="avatar" style="cursor: pointer; color: #7994a0; font-weight: 600;">
                         <i class="fas fa-camera"></i> Đổi ảnh đại diện
                     </label>
-                    <input type="file" name="avatar" id="avatar" style="display:none" onchange="previewImage(event)">
+                    <input type="file" name="avatar" id="avatar" accept=".jpg,.jpeg,.png" style="display:none" onchange="previewImage(event)">
                 </div>
 
                 <div class="form-group">

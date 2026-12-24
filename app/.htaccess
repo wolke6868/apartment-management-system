@@ -3,6 +3,9 @@
   Require all denied
 </Files>
 
+# No directory listings.
+Options -Indexes
+
 <IfModule mod_rewrite.c>
   Options -Multiviews
   RewriteEngine On

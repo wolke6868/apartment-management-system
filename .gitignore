@@ -44,9 +44,13 @@ backups/
 *.rar
 
 # ---- User uploads ----
-app/public/uploads/
-app/images/
+app/public/uploads/*
+app/images/*
 app/public/images/avatars/*
+# Access rules for the old upload folders
+!app/public/uploads/.htaccess
+!app/images/.htaccess
+!app/public/images/avatars/.htaccess
 # Own placeholder avatar
 !app/public/images/avatars/default_user.png
 # Third-party icon of unknown licence

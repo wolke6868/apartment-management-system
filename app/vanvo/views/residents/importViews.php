@@ -118,6 +118,7 @@ if ($isManager):
                 </a>
 
                 <form action="<?php echo URLROOT; ?>/residents/import" method="POST" enctype="multipart/form-data">
+                    <?php Csrf::field(); ?>
                     <input type="hidden" name="return_building" value="<?php echo $building_id; ?>">
                     
                     <div class="file-upload-box">

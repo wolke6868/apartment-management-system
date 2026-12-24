@@ -13,18 +13,14 @@
             
             <div style="text-align: center; margin-bottom: 30px;">
                 <div style="width: 100%; height: 200px; background: #f0f0f0; border-radius: 10px; overflow: hidden; position: relative; border: 2px dashed #ddd; margin-bottom: 10px;">
-                    <?php if(!empty($data['building']->image)): ?>
-                        <img src="<?php echo URLROOT; ?>/public/uploads/buildings/<?php echo $data['building']->image; ?>" id="previewImg" style="width: 100%; height: 100%; object-fit: cover;">
-                    <?php else: ?>
-                        <img src="https://via.placeholder.com/800x400?text=Chua+co+anh" id="previewImg" style="width: 100%; height: 100%; object-fit: cover;">
-                    <?php endif; ?>
+                    <img src="<?php echo MediaStorage::buildingUrl($data['building']->id, $data['building']->image); ?>" id="previewImg" style="width: 100%; height: 100%; object-fit: cover;">
                 </div>
                 
                 <label for="uploadImage" class="btn1" style="cursor: pointer; background: #5C4033;">
                     <i class="fas fa-camera"></i> Chọn ảnh mới
                 </label>
-                <input type="file" name="image" id="uploadImage" style="display: none;" accept="image/*" onchange="previewFile()">
-                <p style="font-size: 0.9em; color: #777; margin-top: 5px;">Hỗ trợ: JPG, PNG, JPEG</p>
+                <input type="file" name="image" id="uploadImage" style="display: none;" accept=".jpg,.jpeg,.png" onchange="previewFile()">
+                <p style="font-size: 0.9em; color: #777; margin-top: 5px;">Hỗ trợ: JPG, PNG (tối đa 5 MB)</p>
             </div>
 
             <div style="display: flex; gap: 20px;">

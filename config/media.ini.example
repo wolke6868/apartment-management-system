@@ -1,0 +1,3 @@
+; Optional. Copy to .local/media.ini to keep uploaded images somewhere else.
+; Absolute path, outside the web root. Default: <project>/.local/media
+root="CHANGE_ME_ABSOLUTE_PATH"

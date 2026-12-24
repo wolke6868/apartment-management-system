@@ -275,12 +275,9 @@ class ResidentsControllers extends Controller {
     }
 
     public function import() {
+        $this->requirePost();
+        Csrf::validate();
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            
-            // 1. Nhận file (Hỗ trợ cả 2 tên input)
-            $file = null;
-            if (isset($_FILES['file_excel']) && $_FILES['file_excel']['error'] == 0) $file = $_FILES['file_excel'];
-            elseif (isset($_FILES['file_csv']) && $_FILES['file_csv']['error'] == 0) $file = $_FILES['file_csv'];
 
             // 2. Logic redirect
             $target_building_id = $_POST['return_building'] ?? '';
@@ -300,40 +297,33 @@ class ResidentsControllers extends Controller {
                 $redirect_url = URLROOT . '/residents?building_id=' . $target_building_id;
             }
 
-            if (!$file) {
-                flash('msg_flash', 'Lỗi: Chưa chọn file.', 'error');
-                header('location: ' . URLROOT . '/residents/import_view?building_id=' . $target_building_id); exit;
-            }
-
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if ($ext != 'csv') {
-                flash('msg_flash', 'Chỉ chấp nhận file .csv', 'error');
+            // 3. Đọc và kiểm tra file (hỗ trợ cả 2 tên input)
+            try {
+                $rows = CsvHelper::read(['file_excel', 'file_csv'], [CsvHelper::NAME, CsvHelper::PHONE,
+                    CsvHelper::ID_CARD, CsvHelper::EMAIL, CsvHelper::DOB, CsvHelper::GENDER], 4);
+            } catch (UploadException $e) {
+                flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
                 header('location: ' . $redirect_url); exit;
             }
 
             try {
-                $handle = fopen($file['tmp_name'], "r");
-                if ($handle === FALSE) throw new Exception("Không mở được file.");
-
-                fgetcsv($handle); // Bỏ tiêu đề
                 $countSuccess = 0;
                 $countSkipped = 0;
                 $countFailed = 0;
                 $issued = [];
 
-                while (($row = fgetcsv($handle)) !== FALSE) {
-                    if (array_filter($row) == []) continue;
-                    if(count($row) == 1) $row = explode(";", $row[0]);
-
-                    $fullname = trim($row[0] ?? '');
-                    $raw_phone = isset($row[1]) ? preg_replace('/[^0-9]/', '', $row[1]) : '';
-                    $id_card = isset($row[2]) ? preg_replace('/[^0-9]/', '', $row[2]) : '';
-                    $email = trim($row[3] ?? '');
-                    $dob = trim($row[4] ?? '');
-                    $gender = trim($row[5] ?? 'Nam');
-
-                    if (strlen($raw_phone) == 9) $raw_phone = '0' . $raw_phone;
-                    if (empty($raw_phone) || empty($fullname)) continue;
+                foreach ($rows as $row) {
+                    if ($row === null) { $countFailed++; continue; }
+                    [$fullname, $raw_phone, $card, $email, $dob, $gender] = $row;
+                    $raw_phone = CsvHelper::phone($raw_phone);
+                    $id_card = preg_replace('/[^0-9]/', '', $card);
+                    $dob = CsvHelper::date($dob);
+                    $gender = CsvHelper::gender($gender);
+                    if (!CsvHelper::validName($fullname) || !preg_match('/^[0-9]{9,11}$/', $raw_phone)
+                            || strlen($id_card) > 20 || $dob === null || $gender === null) {
+                        $countFailed++;
+                        continue;
+                    }
 
                     // Cư dân thuộc tòa ngoài phạm vi: bỏ qua, không ghi gì
                     $known = $this->residentModel->findResidentByPhone($raw_phone);
@@ -363,7 +353,7 @@ class ResidentsControllers extends Controller {
                     try {
                         $account = $this->createResidentRecord([
                             'fullname' => $fullname, 'phone' => $raw_phone, 'id_card' => $id_card,
-                            'email' => $email, 'dob' => $dob, 'gender' => $gender
+                            'email' => $email, 'dob' => $dob ?: null, 'gender' => $gender
                         ], $target_building_id ?: null, $return_room ?? null);
                         if ($account['password'] !== null) $issued[] = $account;
                         $countSuccess++;
@@ -372,13 +362,13 @@ class ResidentsControllers extends Controller {
                         $countFailed++;
                     }
                 }
-                fclose($handle);
                 $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi, đã có hồ sơ/tài khoản)." : '';
                 if ($countFailed) $note .= " $countFailed dòng lỗi dữ liệu, không tạo.";
                 if ($issued) $this->showCredentials($issued, $redirect_url, "Import thành công $countSuccess cư dân." . $note);
                 flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
             } catch (Exception $e) {
-                flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
+                error_log('Resident import stopped, code ' . $e->getCode());
+                flash('msg_flash', 'Lỗi: import bị dừng. Kiểm tra lại danh sách cư dân.', 'error');
             }
             header('location: ' . $redirect_url);
             exit;

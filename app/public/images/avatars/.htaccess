@@ -1,0 +1,5 @@
+# Old upload folder. Only the placeholder of the application is public.
+Require all denied
+<Files "default_user.png">
+    Require all granted
+</Files>

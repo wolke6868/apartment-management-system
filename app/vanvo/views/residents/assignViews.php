@@ -246,6 +246,7 @@
             </p>
 
             <form action="<?php echo URLROOT; ?>/residents/import" method="post" enctype="multipart/form-data" style="max-width: 400px; margin: 0 auto;">
+                <?php Csrf::field(); ?>
                 
                 <input type="hidden" name="return_room" value="<?php echo $data['apartment']->id; ?>">
                 

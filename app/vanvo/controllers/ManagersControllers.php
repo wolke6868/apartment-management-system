@@ -77,80 +77,49 @@ class ManagersControllers extends Controller {
         if ($building_id !== null) {
             $building_id = (int)Auth::requireBuilding($building_id)->id;
         }
-        if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_FILES['file_csv'])) {
-            Csrf::validate();
+        $this->requirePost();
+        Csrf::validate();
+        $back = $building_id ? '/managers/assign/' . $building_id : '/managers';
 
-            $file = $_FILES['file_csv']['tmp_name'];
-            $handle = fopen($file, "r");
-            
-            if ($handle !== FALSE) {
-                $row = 0;
-                $count_success = 0;
-                $count_exist = 0;
-                $count_error = 0;
-                $issued = [];
-                
-                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
-                    $row++; if ($row == 1) continue; 
-                    if(count($data) == 1) $data = explode(";", $data[0]);
+        try {
+            $rows = CsvHelper::read(['file_csv'], [CsvHelper::NAME, CsvHelper::PHONE, CsvHelper::EMAIL], 3);
+        } catch (UploadException $e) {
+            flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
+            $this->redirect($back);
+        }
 
-                    $fullname = trim($data[0] ?? '');
-                    
-                    // 1. Lấy dữ liệu thô và ép về dạng String ngay lập tức
-                    $raw_phone = isset($data[1]) ? (string)trim($data[1]) : '';
-                    
-                    $email = trim($data[2] ?? '');
+        $count_success = 0;
+        $count_exist = 0;
+        $count_error = 0;
+        $issued = [];
 
-                    // === LOGIC XỬ LÝ SỐ ĐIỆN THOẠI ===
-                    // Chỉ giữ lại số
-                    $phone = preg_replace('/[^0-9]/', '', $raw_phone);
+        foreach ($rows as $data) {
+            if ($data === null) { $count_error++; continue; }
+            [$fullname, $raw_phone, $email] = $data;
+            // Excel bị mất số 0 được bù lại; không đủ 10 số -> bỏ qua
+            $phone = CsvHelper::phone($raw_phone);
+            if (!CsvHelper::validName($fullname) || strlen($phone) != 10) {
+                $count_error++;
+                continue;
+            }
 
-                    // CASE 1: Excel bị mất số 0 -> Chuỗi chỉ còn 9 số (VD: 912345678)
-                    if (strlen($phone) == 9) {
-                        $phone = '0' . $phone; // Nối thêm số 0
-                    }
-
-                    // CASE 2: Kiểm tra lại lần cuối, nếu không đủ 10 số -> BỎ QUA
-                    if (strlen($phone) != 10) {
-                        $count_error++;
-                        continue; 
-                    }
-                    // =================================
-
-                    if (empty($fullname)) continue;
-
-                    if ($this->managerModel->findUserByPhone($phone)) {
-                        $count_exist++; // không tự động gán; dùng nút Thêm trong danh sách
-                    } elseif ($this->newAccountError($fullname, $phone, $email) !== null) {
-                        $count_error++;
-                    } else {
-                        $account = $this->createManagerAccount($fullname, $email, $phone, $building_id);
-                        if ($account) { $issued[] = $account; $count_success++; } else { $count_error++; }
-                    }
-                }
-               
-                
-                fclose($handle);
-                
-                $note = '';
-                if ($count_error > 0) $note .= "Có $count_error dòng lỗi (SĐT/email không hợp lệ hoặc đã dùng), đã bỏ qua. ";
-                if ($count_exist > 0) $note .= "$count_exist SĐT đã có tài khoản: không tạo và không tự gán. ";
-
-                if ($issued) {
-                    $this->showCredentials($issued, URLROOT . ($building_id ? '/managers/assign/' . $building_id : '/managers'), $note);
-                }
-                flash('msg_flash', $note ?: 'Không có dữ liệu nào được xử lý.', 'warning');
-
+            if ($this->managerModel->findUserByPhone($phone)) {
+                $count_exist++; // không tự động gán; dùng nút Thêm trong danh sách
+            } elseif ($this->newAccountError($fullname, $phone, $email) !== null) {
+                $count_error++;
             } else {
-                flash('msg_flash', 'Lỗi file CSV', 'error');
+                $account = $this->createManagerAccount($fullname, $email, $phone, $building_id);
+                if ($account) { $issued[] = $account; $count_success++; } else { $count_error++; }
             }
         }
-        
-        if ($building_id) {
-            header('location: ' . URLROOT . '/managers/assign/' . $building_id);
-        } else {
-            header('location: ' . URLROOT . '/managers');
-        }
+
+        $note = '';
+        if ($count_error > 0) $note .= "Có $count_error dòng lỗi (tên/SĐT/email không hợp lệ hoặc đã dùng), đã bỏ qua. ";
+        if ($count_exist > 0) $note .= "$count_exist SĐT đã có tài khoản: không tạo và không tự gán. ";
+
+        if ($issued) $this->showCredentials($issued, URLROOT . $back, $note);
+        flash('msg_flash', $note ?: 'Không có dữ liệu nào được xử lý.', 'warning');
+        $this->redirect($back);
     }
     // ... (Giữ nguyên các hàm import, index, assign cũ) ...
 
@@ -199,6 +168,7 @@ class ManagersControllers extends Controller {
     public function update($id) {
         $manager = $this->requireManagerTarget($id);
         $id = (int)$manager->id;
+        $this->requirePost();
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
             
@@ -213,29 +183,33 @@ class ManagersControllers extends Controller {
                 $this->redirect('/managers/edit/' . $id);
             }
             
-            // Xử lý Upload Avatar
-            $avatar = null;
-            if(isset($_FILES['avatar']) && $_FILES['avatar']['error'] == 0) {
-                // Logic upload ảnh đơn giản (Lưu vào public/images/avatars)
-                $target_dir = "images/avatars/"; // Đảm bảo thư mục này tồn tại
-                if (!file_exists($target_dir)) mkdir($target_dir, 0777, true);
-                
-                $filename = time() . '_' . basename($_FILES["avatar"]["name"]);
-                $target_file = $target_dir . $filename;
-                
-                if(move_uploaded_file($_FILES["avatar"]["tmp_name"], $target_file)) {
-                    $avatar = $filename; // Lưu tên file mới
-                }
+            // Xử lý Upload Avatar (kiểm tra và mã hóa lại trước khi đụng tới database)
+            try {
+                $avatar = UploadHelper::storeImage('avatar', 'avatars');
+            } catch (UploadException $e) {
+                flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
+                $this->redirect('/managers/edit/' . $id);
             }
 
             // 1. Cập nhật thông tin cá nhân
+            $media = $this->model('Media');
             try {
-                $this->managerModel->updateManager($id, $fullname, $email, $phone, $avatar);
-            } catch (PDOException $e) {
-                if (!Database::isDuplicate($e)) throw $e;
-                flash('msg_flash', self::DUPLICATE, 'error');
+                $oldAvatar = Database::transaction(function () use ($media, $id, $fullname, $email, $phone, $avatar) {
+                    $old = $media->lockAvatar($id);
+                    $this->managerModel->updateManager($id, $fullname, $email, $phone, $avatar);
+                    return $old;
+                });
+            } catch (Throwable $e) {
+                $this->removeMedia('avatars', $avatar);
+                if ($e instanceof PDOException && Database::isDuplicate($e)) {
+                    flash('msg_flash', self::DUPLICATE, 'error');
+                } else {
+                    error_log('Manager not updated, SQLSTATE ' . $e->getCode());
+                    flash('msg_flash', 'Lỗi: không cập nhật được thông tin. Chưa thay đổi gì.', 'error');
+                }
                 $this->redirect('/managers/edit/' . $id);
             }
+            if ($avatar !== null) $this->removeMedia('avatars', $oldAvatar);
             if ($emailChanged) $this->userModel->revokeSessions($id); // đổi tên đăng nhập -> đăng nhập lại
 
             // 2. Cập nhật phân công (Lấy danh sách checkbox)
@@ -286,9 +260,11 @@ class ManagersControllers extends Controller {
     
     // 7. XÓA MANAGER (Global)
     public function delete($id) {
-        $id = (int)$this->requireManagerTarget($id)->id;
+        $manager = $this->requireManagerTarget($id);
+        $id = (int)$manager->id;
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $this->managerModel->deleteManager($id);
+            $this->removeMedia('avatars', $manager->avatar);
             flash('msg_flash', 'Đã xóa Manager khỏi hệ thống!', 'success');
             header('location: ' . URLROOT . '/managers');
         }
