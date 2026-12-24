@@ -70,6 +70,7 @@ Request `GET` vẫn có thể cập nhật **phiên** (thời điểm hoạt đ�
 - Gắn với phiên; được thay khi đăng nhập và đổi mật khẩu; mất khi đăng xuất.
 - Chỉ nhận trong body `POST` (`csrf_token`). Token đặt trong URL bị bỏ qua. Không gửi ra dịch vụ ngoài, không ghi log.
 - Thiếu, rỗng, sai hoặc của phiên khác → HTTP 403, không ghi gì.
+- `POST` không mang cookie phiên (ví dụ form từ trang khác, do `SameSite=Lax`) không nhận cookie mới hay cookie hết hạn, nên không ghi đè được phiên đang đăng nhập.
 - Một số controller vẫn gọi `Csrf::validate()` lần nữa; thừa nhưng vô hại.
 
 ## 4. Thêm một action mới

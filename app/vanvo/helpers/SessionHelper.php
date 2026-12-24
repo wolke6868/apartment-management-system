@@ -9,6 +9,11 @@ class Session {
         ini_set('session.gc_maxlifetime', (string)SESSION_ABSOLUTE_TIMEOUT);
         session_set_cookie_params(self::cookieParams());
         session_start();
+        // A cross-site POST arrives without the SameSite=Lax cookie. Answering it with a new session
+        // cookie would overwrite the visitor's real one and sign them out.
+        if (!isset($_COOKIE[session_name()]) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            header_remove('Set-Cookie');
+        }
         self::expire(time());
     }
 
@@ -57,9 +62,11 @@ class Session {
     /** Logout: data, server file and cookie are removed. */
     public static function destroy() {
         $_SESSION = [];
-        $params = self::cookieParams();
-        unset($params['lifetime']);
-        setcookie(session_name(), '', ['expires' => time() - 3600] + $params);
+        if (isset($_COOKIE[session_name()])) { // never expire a cookie the request did not carry
+            $params = self::cookieParams();
+            unset($params['lifetime']);
+            setcookie(session_name(), '', ['expires' => time() - 3600] + $params);
+        }
         session_destroy();
     }
 }

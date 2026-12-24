@@ -201,6 +201,12 @@ try {
     $r = Send-Request $three 'POST' '/users/login' @{ csrf_token = $old; email = 'resident3@example.test'; password = $new }
     Add-Result 'token' 'token from before logout is refused' ($r.Status -eq 403) "status $($r.Status)"
 
+    # A cross-site POST carries no SameSite=Lax cookie: it must not be given a replacement or expiring one.
+    foreach ($p in '/users/logout', '/users/login', '/buildings/delete/1') {
+        $r = Send-Request ([pscustomobject]@{ Jar = New-Object Net.CookieContainer }) 'POST' $p @{}
+        Add-Result 'logout' "POST without a session cookie sets no cookie: $p" (-not $r.Headers['Set-Cookie']) "status $($r.Status), $($r.Headers['Set-Cookie'])"
+    }
+
     # ------------------------------------------------------------ response headers
     foreach ($p in '/users/login', '/dashboard', '/residents/get_vehicles_json/1') {
         $h = (Get-Page $admin $p).Headers

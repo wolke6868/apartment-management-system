@@ -132,6 +132,14 @@ UPDATE vehicles SET brand=$brand WHERE id=1;
     Submit "document.querySelector('input[name=assign_id][value=""$managerId""]').form.requestSubmit()"
     Add-Result 'assign manager button' ((Val "SELECT COUNT(*) FROM building_managers WHERE manager_id=$managerId") -eq '1')
     Add-Blocked 'remove manager button on the assign page' 'existing defect: getAllManagers() returns no building_ids, so the button is never rendered (POST covered by test-csrf.ps1)'
+    # A form on another origin (data: URL) posts to the application while the admin is signed in.
+    foreach ($p in '/users/logout', '/buildings/delete/999999') {
+        $html = "<form method=post action='$Base$p'></form><script>document.forms[0].submit()</script>"
+        $null = Invoke-Cdp 'Page.navigate' @{ url = "data:text/html,$([Uri]::EscapeDataString($html))" }
+        Start-Sleep -Seconds 3
+        Show '/dashboard'
+        Add-Result "cross-site POST $p does not sign the user out" ((Eval-Js 'location.pathname') -match '/dashboard') (Eval-Js 'location.pathname')
+    }
     Logout 'admin'
 
     # ------------------------------------------------------------ manager: residents, rooms, vehicles
