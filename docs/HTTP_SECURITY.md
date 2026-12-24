@@ -159,14 +159,9 @@ Cả bốn **nạp lại seed**. Kết quả: [SECURITY_REVIEW.md](SECURITY_REVI
 
 ## 9. Giới hạn và action chưa xử lý
 
-Lỗi nghiệp vụ có sẵn, chưa sửa:
+Nghiệp vụ (các lỗi hóa đơn và quản lý căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md)):
 
-- `apartments/dashboard/{id}` lỗi fatal (T15); dashboard cư dân dùng số liệu ghi cứng (T42). Nút "thanh toán" và "thêm dịch vụ" ở dashboard cư dân chỉ là giả lập, không gửi request.
-- Trang `managers/assign` không bao giờ hiện nút gỡ quản lý: `ManagerModels::getAllManagers()` không trả `building_ids`. Route `POST` (`remove_id`) vẫn hoạt động và được test.
-- `confirm_payment` vẫn nhận số tiền và tháng từ client (chỉ kiểm tra định dạng). Server phải tự tính hóa đơn: để P1.
-- `confirm_payment` gửi tháng dạng `Y-m` nhưng trang chi tiết cư dân đọc hóa đơn theo `m-Y`, nên trạng thái thanh toán hiển thị sai (có từ trước, chưa sửa).
-- `residents/save_utility` luôn lưu `water_old = 0`.
-- Form sửa cư dân (manager) có lựa chọn giới tính "Khác" trong khi cột chỉ nhận "Nam", "Nữ".
+- Dashboard cư dân dùng số liệu ghi cứng (T42). Nút "thanh toán" và "thêm dịch vụ" ở đó chỉ là giả lập, không gửi request.
 - `views/residents/detail_adminViews.php`, `ApartmentsControllers::updateManagementPrice` không được dùng.
 
 Bảo mật còn lại:

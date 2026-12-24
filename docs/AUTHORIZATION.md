@@ -73,7 +73,7 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `residents/assign/{apt}`, `assign_direct` | ✘ | ✘ | S | ✔ | ghi | Căn hộ; cư dân phải thuộc tòa của căn hộ (cả admin) |
 | `residents/detail/{apt}` | ✘ | ✘ | S | ✔ | đọc | Căn hộ; chỉ hiện xe trong phạm vi |
 | `residents/confirm_payment`, `save_management` | ✘ | ✘ | S | ✔ | ghi | `room_id` |
-| `residents/save_utility` | ✘ | ✘ | S | ✔ | ghi | `room_id`; đơn giá nước chỉ admin đổi được |
+| `residents/save_utility` | ✘ | ✘ | S | ✔ | ghi | `room_id`; đơn giá nước theo tòa, chỉ admin đổi được |
 | `residents/save_services` | ✘ | ✘ | S | ✔ | ghi | Căn hộ và mọi dịch vụ phải cùng tòa |
 | `residents/edit/{resident}`, `delete/{resident}` | ✘ | ✘ | S* | ✔ | ghi, xóa | Manager phải quản lý **tất cả** tòa mà bất kỳ bản ghi nào gắn với cư dân |
 | `residents/unassign/{resident}` | ✘ | ✘ | S | ✔ | ghi | Mọi phòng đang đứng tên cư dân phải trong phạm vi |
@@ -190,13 +190,9 @@ Bảo mật:
 
 - Method, CSRF, XSS và header: xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Upload file: xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
 - Chưa có quy trình xác minh danh tính khi liên kết hồ sơ cư dân.
-- `confirm_payment` vẫn nhận số tiền và tháng từ client (chỉ kiểm tra định dạng).
 - Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).
 
-Lỗi nghiệp vụ đã thấy, không sửa trong nhiệm vụ này:
+Nghiệp vụ: các lỗi hóa đơn, chỉ số nước, biển số trùng và dashboard căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md). Còn lại:
 
-- `apartments/dashboard` lỗi fatal; dashboard cư dân dùng dữ liệu ghi cứng.
-- Trang chi tiết phòng tìm hóa đơn theo tháng dạng `m-Y` trong khi dữ liệu lưu `Y-m` (đọc mã).
-- Lưu chỉ số nước ghi `water_old = 0` (đọc mã).
-- Đăng ký biển số trùng vẫn báo thành công (đọc mã).
+- Dashboard cư dân dùng dữ liệu ghi cứng.
 - Import cư dân không có ngày sinh hoặc CCCD hợp lệ thì dòng đó thất bại (được đếm, không để lại tài khoản).

@@ -137,7 +137,7 @@ Chỉ cần khi `E:\dev\mariadb-test` chưa tồn tại:
 .\scripts\smoke-test.ps1
 ```
 
-Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42: lỗi ứng dụng chưa sửa).
+Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42). Sau khi sửa nghiệp vụ (2026-12-24): 39 PASS, 1 FAIL (T42: dashboard cư dân chưa hoàn thiện).
 
 ```powershell
 .\scripts\test-authorization.ps1
@@ -198,9 +198,7 @@ Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\
 
 Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION.md](AUTHORIZATION.md).
 
-- `/apartments/dashboard/{id}` lỗi fatal: `ResidentModels::getResidentsByRoom()` không tồn tại.
 - Dashboard cư dân hiển thị dữ liệu ghi cứng, không đọc database.
-- Trang phân công quản lý không hiện nút gỡ; xem mục 9 của [HTTP_SECURITY.md](HTTP_SECURITY.md).
 - `HomeControllers` không tự kiểm tra kết nối; thông báo "thành công" chỉ có nghĩa là trang không dừng vì lỗi.
 
 ## 11. Giới hạn của môi trường test
@@ -208,5 +206,5 @@ Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION
 - Schema lấy từ dump cũ, **chưa đối chiếu** với database đang chạy trên port 3306.
 - PHP dùng `php.ini` của XAMPP, với log, session, thư mục tạm chuyển vào `.runtime\` và `allow_url_fopen=Off`.
 - Apache test chỉ nạp các module cần cho ứng dụng, có thể ít hơn Apache XAMPP.
-- Test trình duyệt kiểm tra hành vi (JavaScript, form, upload, CSV), không kiểm tra bố cục giao diện. Nghiệp vụ chưa được test đầy đủ.
+- Test trình duyệt kiểm tra hành vi (JavaScript, form, upload, CSV), không kiểm tra bố cục giao diện. Nghiệp vụ được test bằng `scripts/test-billing.ps1` và `scripts/test-business-logic.ps1` (cũng nạp lại seed), xem [BILLING_LOGIC.md](BILLING_LOGIC.md).
 - Server không tự chạy lại sau khi khởi động lại máy.
