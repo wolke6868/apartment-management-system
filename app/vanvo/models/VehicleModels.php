@@ -12,6 +12,7 @@ class VehicleModels extends Database {
     // Dùng "AS" để đổi tên 'fee_...' thành 'price_...' cho khớp với Controller
     $this->db->query("SELECT vehicles.*, 
                              basements.name as basement_name,
+                             basements.building_id as basement_building_id,
                              basements.fee_motorbike as price_motorbike, 
                              basements.fee_car as price_car 
                       FROM vehicles 
@@ -32,7 +33,7 @@ class VehicleModels extends Database {
         $this->db->query("SELECT v.*, r.fullname, r.phone, a.full_room_name 
                           FROM vehicles v 
                           LEFT JOIN residents r ON v.resident_id = r.id 
-                          LEFT JOIN apartments a ON a.resident_id = r.id
+                          LEFT JOIN apartments a ON a.resident_id = r.id AND a.building_id = v.building_id
                           WHERE v.basement_id = :bid 
                           ORDER BY v.created_at DESC");
         

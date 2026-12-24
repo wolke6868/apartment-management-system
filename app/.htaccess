@@ -1,3 +1,8 @@
+# Server configuration files are never served.
+<Files ".ht*">
+  Require all denied
+</Files>
+
 <IfModule mod_rewrite.c>
   Options -Multiviews
   RewriteEngine On

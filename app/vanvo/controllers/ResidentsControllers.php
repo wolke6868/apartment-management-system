@@ -2,11 +2,7 @@
 class ResidentsControllers extends Controller {
     
     public function __construct() {
-        // Kiểm tra đăng nhập (chuẩn key user_id của UsersControllers)
-        if (!isset($_SESSION['user_id'])) { 
-            header('location: ' . URLROOT . '/users/login'); 
-            exit;
-        }
+        Auth::requireRole(Auth::ADMIN, Auth::MANAGER);
         
         $this->residentModel = $this->model('Resident'); 
         $this->apartmentModel = $this->model('Apartment');
@@ -22,7 +18,7 @@ class ResidentsControllers extends Controller {
             header('location: ' . URLROOT . '/apartments'); exit;
         }
 
-        $building_id = $_GET['building_id'];
+        $building_id = (int)Auth::requireBuilding($_GET['building_id'])->id;
 
         // Lấy danh sách cư dân (Theo scope tòa nhà)
         $residents = $this->residentModel->getResidentsByBuildingScope($building_id);
@@ -55,8 +51,8 @@ class ResidentsControllers extends Controller {
             header('location: ' . URLROOT . '/apartments'); exit;
         }
 
-        $apartment = $this->apartmentModel->getApartmentById($apartment_id);
-        if(!$apartment) die('Phòng không tồn tại');
+        $apartment = Auth::requireApartment($apartment_id);
+        $apartment_id = (int)$apartment->id;
         
         $current_building_id = $apartment->building_id;
         $waiting_list = $this->residentModel->getResidentsByBuildingScope($current_building_id);
@@ -68,7 +64,7 @@ class ResidentsControllers extends Controller {
                 $this->handleCreateOrLinkUser($current_building_id, $_POST, 'assign', $apartment_id);
             }
             elseif ($action_type == 'choose_from_list') {
-                $resident_id = $_POST['resident_id'];
+                $resident_id = (int)Auth::requireResidentInBuilding($_POST['resident_id'] ?? null, $current_building_id)->id;
                 if ($this->apartmentModel->assignResident($apartment_id, $resident_id)) {
                     flash('msg_flash', 'Gán phòng thành công!', 'success');
                     header('location: ' . URLROOT . '/apartments?building_id=' . $current_building_id); exit;
@@ -82,9 +78,10 @@ class ResidentsControllers extends Controller {
     // [Action] Gán trực tiếp từ Popup trang Index
     public function assign_direct() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $resident_id = $_POST['resident_id'];
-            $apartment_id = $_POST['apartment_id'];
-            $building_id = $_POST['current_building_id'];
+            $apartment = Auth::requireApartment($_POST['apartment_id'] ?? null);
+            $apartment_id = (int)$apartment->id;
+            $building_id = (int)$apartment->building_id; // không tin current_building_id từ client
+            $resident_id = (int)Auth::requireResidentInBuilding($_POST['resident_id'] ?? null, $building_id)->id;
 
             if ($this->apartmentModel->assignResident($apartment_id, $resident_id)) {
                 flash('msg_flash', 'Đã thêm cư dân vào phòng thành công!', 'success');
@@ -99,7 +96,7 @@ class ResidentsControllers extends Controller {
     // 3. THÊM CƯ DÂN THỦ CÔNG (ADD)
     // =========================================================================
     public function add() {
-        $building_id = $_GET['building_id'] ?? '';
+        $building_id = $this->scopedBuildingId($_GET['building_id'] ?? '', $_SERVER['REQUEST_METHOD'] == 'POST');
         
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $this->handleCreateOrLinkUser($building_id, $_POST, 'add');
@@ -128,6 +125,12 @@ class ResidentsControllers extends Controller {
             flash('msg_flash', 'SĐT không hợp lệ', 'error'); 
             $this->redirectBack($context, $building_id, $apartment_id);
         }
+
+        // Manager không được kéo cư dân của tòa khác về phạm vi của mình (kiểm tra trước khi ghi)
+        $known = $this->residentModel->findResidentByPhone($phone);
+        Auth::allow(!$known || Auth::residentInScope($known->id));
+        // ...và không được gắn hồ sơ mới vào tài khoản sẵn có (chưa có cơ chế xác minh)
+        Auth::allow($known || Auth::isAdmin() || !$this->userModel->findUserByPhone($phone));
 
         // BƯỚC 1: XỬ LÝ USER (LOGIN) - FIX MD5 + SALT
         $existingUser = $this->userModel->findUserByPhone($phone);
@@ -215,7 +218,7 @@ class ResidentsControllers extends Controller {
     // 4. IMPORT EXCEL (BẤT TỬ & FIX SALT)
     // =========================================================================
     public function import_view() { 
-        $building_id = $_GET['building_id'] ?? '';
+        $building_id = $this->scopedBuildingId($_GET['building_id'] ?? '', false);
         $data = ['building_id' => $building_id];
         
         // Phân quyền View Import
@@ -251,12 +254,15 @@ class ResidentsControllers extends Controller {
             
             // Nếu có return_room (từ trang chi tiết phòng)
             if(isset($_POST['return_room']) && !empty($_POST['return_room'])){
-                $room = $this->apartmentModel->getApartmentById($_POST['return_room']);
-                if($room) {
-                    $target_building_id = $room->building_id;
-                    $redirect_url = URLROOT . '/residents/assign_manager/' . $_POST['return_room'];
-                }
-            } elseif(!empty($target_building_id)){
+                $room = Auth::requireApartment($_POST['return_room']);
+                $return_room = (int)$room->id;
+                $target_building_id = (int)$room->building_id;
+                $redirect_url = URLROOT . '/residents/assign_manager/' . $return_room;
+            } else {
+                // Manager bắt buộc phải có tòa đích trong phạm vi quản lý
+                $target_building_id = $this->scopedBuildingId($target_building_id, !Auth::isAdmin());
+            }
+            if(!isset($return_room) && !empty($target_building_id)){
                 $redirect_url = URLROOT . '/residents?building_id=' . $target_building_id;
             }
 
@@ -277,6 +283,7 @@ class ResidentsControllers extends Controller {
 
                 fgetcsv($handle); // Bỏ tiêu đề
                 $countSuccess = 0;
+                $countSkipped = 0;
 
                 while (($row = fgetcsv($handle)) !== FALSE) {
                     if (array_filter($row) == []) continue;
@@ -291,6 +298,13 @@ class ResidentsControllers extends Controller {
 
                     if (strlen($raw_phone) == 9) $raw_phone = '0' . $raw_phone;
                     if (empty($raw_phone) || empty($fullname)) continue;
+
+                    // Cư dân thuộc tòa ngoài phạm vi: bỏ qua, không ghi gì
+                    $known = $this->residentModel->findResidentByPhone($raw_phone);
+                    if ($known && !Auth::residentInScope($known->id)) { $countSkipped++; continue; }
+                    // Manager không được gắn hồ sơ mới vào tài khoản sẵn có (theo SĐT hoặc email)
+                    if (!$known && !Auth::isAdmin() && ($this->userModel->findUserByPhone($raw_phone)
+                            || (!empty($email) && $this->userModel->findUserByEmail($email)))) { $countSkipped++; continue; }
 
                     // --- A. TẠO USER (MD5 + SALT) ---
                     $user_id = null;
@@ -335,13 +349,14 @@ class ResidentsControllers extends Controller {
                         $countSuccess++;
                         
                         // Nếu là import từ trang gán phòng, gán luôn
-                        if(isset($_POST['return_room']) && !empty($_POST['return_room'])) {
-                            $this->apartmentModel->assignResident($_POST['return_room'], $resident_id);
+                        if(isset($return_room)) {
+                            $this->apartmentModel->assignResident($return_room, $resident_id);
                         }
                     }
                 }
                 fclose($handle);
-                flash('msg_flash', "Import thành công $countSuccess cư dân.", 'success');
+                $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi hoặc đã có tài khoản)." : '';
+                flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
 
             } catch (Exception $e) {
                 flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
@@ -363,13 +378,13 @@ class ResidentsControllers extends Controller {
         $utilityModel = $this->model('Utility'); 
         $billModel = $this->model('Bill');
         
+        $room = Auth::requireApartment($room_id);
+        $room_id = (int)$room->id;
+
         $current_month = date('m-Y');
         $bill_db = $billModel->getBill($room_id, $current_month);
         $payment_status = $bill_db ? $bill_db->status : 0;
         
-        $room = $aptModel->getApartmentById($room_id);
-        if(!$room) { flash('msg_flash', 'Lỗi phòng', 'error'); header('location: '.URLROOT); exit; }
-
         $residents = $residentModel->getResidentsByBuildingScope($room->building_id); 
         $room_residents = [];
         $head = null;
@@ -387,7 +402,7 @@ class ResidentsControllers extends Controller {
 
         $vehicles = []; $vehicle_fee = 0;
         if ($head) {
-            $vehicles = $vehicleModel->getVehiclesByResident($head->id);
+            $vehicles = Auth::filterVehicles($vehicleModel->getVehiclesByResident($head->id));
             foreach($vehicles as $v) {
                 $current_price = ($v->vehicle_type == 'motorbike') ? ($v->price_motorbike ?? 0) : ($v->price_car ?? 0);
                 $v->parking_fee = $current_price;
@@ -457,7 +472,7 @@ class ResidentsControllers extends Controller {
 
     public function confirm_payment() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $room_id = $_POST['room_id'];
+            $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
             $month = $_POST['month'];
             $total = $_POST['total_money'];
             if($this->model('Bill')->updatePaymentStatus($room_id, $month, $total, 1)) {
@@ -469,24 +484,39 @@ class ResidentsControllers extends Controller {
 
     public function save_utility() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $room_id = $_POST['room_id'];
+            $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
             $dataRead = [
                 'apartment_id' => $room_id, 'month' => $_POST['month'],
                 'elec_old' => 0, 'elec_new' => 0, 'water_old' => 0, 'water_new' => $_POST['water_new']
             ];
             $this->model('Utility')->saveReading($dataRead);
+            $message = 'Đã lưu chỉ số nước!';
+            $type = 'success';
             if(isset($_POST['price_lv1'])) {
-                $this->model('Utility')->updateWaterPrices($_POST['price_lv1'], $_POST['price_lv2'], $_POST['price_lv3']);
+                // Đơn giá nước dùng chung cho TẤT CẢ tòa nhà -> chỉ Admin được đổi
+                if (Auth::isAdmin()) {
+                    $this->model('Utility')->updateWaterPrices($_POST['price_lv1'], $_POST['price_lv2'], $_POST['price_lv3']);
+                } elseif ($this->waterPricesChanged($_POST)) {
+                    $message = 'Đã lưu chỉ số nước. Đơn giá nước không đổi: chỉ Admin được sửa.';
+                    $type = 'warning';
+                }
             }
-            flash('msg_flash', 'Đã lưu chỉ số nước!', 'success');
+            flash('msg_flash', $message, $type);
             header('location: ' . URLROOT . '/residents/detail_manager/' . $room_id);
         }
     }
 
     public function save_services() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $room_id = $_POST['room_id'];
-            $selected_services = $_POST['services'] ?? []; 
+            $room = Auth::requireApartment($_POST['room_id'] ?? null);
+            $room_id = (int)$room->id;
+            $selected_services = (array)($_POST['services'] ?? []);
+            // Mọi dịch vụ phải thuộc đúng tòa của phòng (kiểm tra hết trước khi ghi)
+            foreach ($selected_services as $i => $service_id) {
+                $service = Auth::requireService($service_id);
+                Auth::allow((int)$service->building_id === (int)$room->building_id);
+                $selected_services[$i] = (int)$service->id;
+            }
             $this->model('Service')->updateRoomServices($room_id, $selected_services);
             flash('msg_flash', 'Cập nhật dịch vụ thành công!', 'success');
             header('location: ' . URLROOT . '/residents/detail_manager/' . $room_id);
@@ -495,7 +525,7 @@ class ResidentsControllers extends Controller {
 
     public function save_management() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $room_id = $_POST['room_id'];
+            $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
             $price = $_POST['management_price'];
             $this->model('Apartment')->updateManagementPrice($room_id, $price);
             flash('msg_flash', 'Đã cập nhật phí quản lý!', 'success');
@@ -505,8 +535,13 @@ class ResidentsControllers extends Controller {
 
     // Các hàm Edit, Delete, Unassign, Add Vehicle... giữ nguyên logic của file 1
     public function edit($id) {
-        $resident = $this->residentModel->getResidentById($id);
+        $resident = Auth::requireResidentControl($id);
+        $id = (int)$resident->id;
         $building_id_post = isset($_POST['building_id']) ? $_POST['building_id'] : (isset($_GET['building_id']) ? $_GET['building_id'] : '');
+        $building_id_post = $this->scopedBuildingId($building_id_post, false);
+        if (!empty($_POST['new_license_plate']) && $building_id_post !== '') {
+            Auth::requireResidentInBuilding($id, $building_id_post);
+        }
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $dataRes = [
@@ -544,6 +579,8 @@ class ResidentsControllers extends Controller {
     }
 
     public function delete($resident_id) {
+        $resident_id = (int)Auth::requireResidentControl($resident_id)->id;
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $this->residentModel->deleteResident($resident_id);
             flash('msg_flash', 'Đã xóa cư dân.', 'success');
@@ -554,6 +591,12 @@ class ResidentsControllers extends Controller {
     }
 
     public function unassign($resident_id) {
+        $resident_id = (int)Auth::requireResident($resident_id)->id;
+        // Gỡ khỏi phòng tác động mọi phòng của cư dân -> cần quyền với tất cả các phòng đó
+        foreach ($this->apartmentModel->getApartmentBuildingIdsOfResident($resident_id) as $bid) {
+            Auth::allow(Auth::canAccessBuilding($bid));
+        }
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $this->apartmentModel->removeResidentFromApartment($resident_id);
             flash('msg_flash', 'Đã gỡ cư dân khỏi phòng.', 'success');
@@ -565,13 +608,18 @@ class ResidentsControllers extends Controller {
 
     public function add_vehicle() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+            $basement = Auth::requireBasement($_POST['basement_id'] ?? null);
+            $building_id = (int)$basement->building_id;
+            Auth::allow(Auth::id($_POST['building_id'] ?? null) === $building_id);
+            $resident_id = (int)Auth::requireResidentInBuilding($_POST['resident_id'] ?? null, $building_id)->id;
+
             $vehicleModel = $this->model('Vehicle');
             if ($vehicleModel->isBasementFull($_POST['basement_id'], $_POST['vehicle_type'])) {
                 flash('msg_flash', 'Hầm hết chỗ!', 'error');
             } else {
                 $vehicleModel->addVehicle([
-                    'resident_id' => $_POST['resident_id'], 'building_id' => $_POST['building_id'],
-                    'basement_id' => $_POST['basement_id'], 'vehicle_type' => $_POST['vehicle_type'],
+                    'resident_id' => $resident_id, 'building_id' => $building_id,
+                    'basement_id' => (int)$basement->id, 'vehicle_type' => $_POST['vehicle_type'],
                     'license_plate' => strtoupper(trim($_POST['license_plate'])), 'brand' => trim($_POST['brand'])
                 ]);
                 flash('msg_flash', 'Đăng ký xe thành công!', 'success');
@@ -581,14 +629,30 @@ class ResidentsControllers extends Controller {
     }
 
     public function delete_vehicle($id) {
+        $id = (int)Auth::requireVehicle($id)->id;
         $this->model('Vehicle')->deleteVehicle($id);
         flash('msg_flash', 'Đã hủy xe.', 'success');
         header('location: ' . $_SERVER['HTTP_REFERER']);
     }
 
     public function get_vehicles_json($resident_id) {
+        $resident_id = (int)Auth::requireResident($resident_id)->id;
         header('Content-Type: application/json');
-        echo json_encode($this->model('Vehicle')->getVehiclesByResident($resident_id)); exit;
+        echo json_encode(Auth::filterVehicles($this->model('Vehicle')->getVehiclesByResident($resident_id))); exit;
+    }
+
+    // '' khi không truyền và không bắt buộc; ngược lại phải là tòa tồn tại và trong phạm vi
+    private function scopedBuildingId($value, $required) {
+        if (($value === '' || $value === null) && !$required) return '';
+        return (int)Auth::requireBuilding($value)->id;
+    }
+
+    private function waterPricesChanged($post) {
+        $current = $this->model('Utility')->getWaterPrices();
+        foreach (['price_lv1' => 6000, 'price_lv2' => 8000, 'price_lv3' => 10000] as $key => $default) {
+            if ((float)($post[$key] ?? 0) != (float)($current->$key ?? $default)) return true;
+        }
+        return false;
     }
 }
 ?>

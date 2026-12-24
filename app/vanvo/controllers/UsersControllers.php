@@ -6,8 +6,8 @@ class UsersControllers extends Controller {
 
     public function login() {
         // Nếu đã đăng nhập thì chuyển hướng ngay
-        if (isset($_SESSION['user_id'])) {
-            $this->redirectBasedOnRole($_SESSION['role']);
+        if ($user = Auth::user()) {
+            $this->redirectBasedOnRole($user->role);
             return;
         }
 
@@ -77,7 +77,7 @@ class UsersControllers extends Controller {
         }
     }
 
-    public function createUserSession($user) {
+    private function createUserSession($user) {
         $_SESSION['user_id'] = $user->id;
         $_SESSION['user_email'] = $user->email;
         $_SESSION['user_name'] = $user->fullname;
@@ -87,7 +87,7 @@ class UsersControllers extends Controller {
         $this->redirectBasedOnRole($user->role);
     }
 
-    public function redirectBasedOnRole($role) {
+    private function redirectBasedOnRole($role) {
         // [QUAN TRỌNG] Tất cả đều đưa về Dashboard chung
         // DashboardControllers sẽ chịu trách nhiệm phân luồng (Admin, Manager hay Resident)
         header('location: ' . URLROOT . '/dashboard');
@@ -105,12 +105,7 @@ class UsersControllers extends Controller {
 
     // ... (Giữ nguyên phần Profile và Change Password của bạn ở dưới) ...
     public function profile() {
-        if (!isset($_SESSION['user_id'])) {
-            header('location: ' . URLROOT . '/users/login');
-            exit;
-        }
-
-        $user_id = $_SESSION['user_id'];
+        $user_id = Auth::requireLogin()->id;
         $user = $this->userModel->getUserById($user_id);
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -149,9 +144,11 @@ class UsersControllers extends Controller {
     }
 
     public function change_password() {
+        $user_id = Auth::requireLogin()->id;
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $data = [
-                'id' => $_SESSION['user_id'],
+                'id' => $user_id,
                 'current_password' => trim($_POST['current_password']),
                 'new_password' => trim($_POST['new_password']),
                 'confirm_password' => trim($_POST['confirm_password'])

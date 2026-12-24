@@ -1,14 +1,7 @@
 <?php
 class ApartmentsControllers extends Controller {
     public function __construct() {
-        // 1. [SỬA QUYỀN TRUY CẬP]
-        // Cho phép cả 'manager' truy cập vào controller này
-        $allowed_roles = ['admin', 'super_admin', 'manager'];
-        
-        if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], $allowed_roles)) {
-            header('location: ' . URLROOT . '/users/login');
-            exit;
-        }
+        Auth::requireRole(Auth::ADMIN, Auth::MANAGER);
         
         $this->apartmentModel = $this->model('Apartment');
         $this->buildingModel = $this->model('Building');
@@ -92,13 +85,8 @@ class ApartmentsControllers extends Controller {
     
     // HÀM TẠO PHÒNG HÀNG LOẠT 
     public function add_bulk() {
-        // Lưu ý: Chỉ Admin mới được tạo phòng (Logic cũ của bạn)
-        // Nên thêm check quyền ở đây nếu muốn chặn Manager
-        if ($_SESSION['role'] == 'manager') {
-             flash('msg_flash', 'Bạn không có quyền thực hiện chức năng này', 'error');
-             header('location: ' . URLROOT . '/apartments');
-             exit;
-        }
+        // Chỉ Admin mới được tạo phòng
+        Auth::requireRole(Auth::ADMIN);
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
@@ -202,13 +190,8 @@ class ApartmentsControllers extends Controller {
     // SỬA CĂN HỘ
     public function edit($id) {
         // Lấy thông tin phòng hiện tại để check resident_id
-        $currentApartment = $this->apartmentModel->getApartmentById($id);
-        
-        if (!$currentApartment) {
-            flash('msg_flash', 'Phòng không tồn tại', 'error');
-            header('location: ' . URLROOT . '/apartments');
-            exit;
-        }
+        $currentApartment = Auth::requireApartment($id);
+        $id = (int)$currentApartment->id;
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
@@ -270,22 +253,30 @@ class ApartmentsControllers extends Controller {
                 header('location: ' . URLROOT . '/dashboard'); exit;
             }
         }
-        if (!isset($_GET['building_id'])) header('location: ' . URLROOT . '/apartments');
-        $building_id = $_GET['building_id'];
+        if (!isset($_GET['building_id'])) {
+            header('location: ' . URLROOT . '/apartments'); exit;
+        }
+        // Kiểm tra quyền TRƯỚC khi syncBasements (có ghi DB)
+        $building = Auth::requireBuilding($_GET['building_id']);
+        $building_id = (int)$building->id;
+        $posted_basement = null;
+        if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_config'])) {
+            $posted_basement = Auth::requireBasement($_POST['basement_id'] ?? null);
+            Auth::allow((int)$posted_basement->building_id === $building_id);
+        }
 
         $basementModel = $this->model('Basement');
         $vehicleModel = $this->model('Vehicle');
         $buildingModel = $this->model('Building');
 
         // ... (Giữ nguyên phần logic syncBasements và updateConfig cũ) ...
-        $building = $buildingModel->getBuildingById($building_id);
         $basementModel->syncBasements($building_id, $building->total_basements);
 
         // Xử lý POST update config (Giữ nguyên)
         if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_config'])) {
              // ... (Code update config cũ giữ nguyên) ...
              $dataConfig = [
-                'id' => $_POST['basement_id'],
+                'id' => (int)$posted_basement->id,
                 'max_motorbikes' => $_POST['max_bikes'],
                 'max_cars' => $_POST['max_cars'],
                 'fee_motorbike' => $_POST['fee_bike'],
@@ -311,7 +302,17 @@ class ApartmentsControllers extends Controller {
 
             // [MỚI] LẤY DANH SÁCH XE CHI TIẾT ĐỂ HIỂN THỊ KHI CLICK
             // Gán thẳng list xe vào object hầm luôn để tí nữa dùng JS xử lý
-            $b->list_vehicles = $vehicleModel->getVehiclesByBasement($b->id);
+            $b->list_vehicles = Auth::filterVehicles($vehicleModel->getVehiclesByBasement($b->id));
+            // Chủ xe không có liên kết với tòa này: manager không được xem thông tin cá nhân
+            if (!Auth::isAdmin()) {
+                foreach ($b->list_vehicles as $v) {
+                    if (!in_array($building_id, Auth::residentBuildingIds($v->resident_id), true)) {
+                        $v->fullname = 'Cần Admin kiểm tra';
+                        $v->phone = '';
+                        $v->full_room_name = null;
+                    }
+                }
+            }
         }
 
         $data = [
@@ -334,8 +335,8 @@ class ApartmentsControllers extends Controller {
         $this->utilityModel = $this->model('Utility'); // (Cần tạo Model này - xem Bước 3)
         
         // 2. Lấy thông tin cơ bản
-        $room = $aptModel->getApartmentById($room_id);
-        if(!$room) die('Phòng không tồn tại');
+        $room = Auth::requireApartment($room_id);
+        $room_id = (int)$room->id;
         
         // 3. Lấy chủ hộ (Người đầu tiên trong danh sách hoặc người được đánh dấu)
         // Tạm thời lấy danh sách cư dân, người đầu tiên coi là đại diện

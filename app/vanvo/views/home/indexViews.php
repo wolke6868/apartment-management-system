@@ -25,8 +25,6 @@
 <body>
     <div class="card">
         <h1><?php echo $data['message']; ?></h1>
-        <p>Database: <b><?php echo DB_NAME; ?></b></p>
-        <p>Host: <b><?php echo DB_HOST; ?></b></p>
         <hr>
         <p style="color: #777;">Hệ thống MVC đã sẵn sàng để code.</p>
     </div>

@@ -187,9 +187,9 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
                         </div>
 
                         <div class="price-config">
-                            <div class="price-col"><label>Mức 1</label><input type="number" name="price_lv1" class="form-control" value="<?php echo $data['utility']['prices']['lv1']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
-                            <div class="price-col"><label>Mức 2</label><input type="number" name="price_lv2" class="form-control" value="<?php echo $data['utility']['prices']['lv2']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
-                            <div class="price-col"><label>Ngoài</label><input type="number" name="price_lv3" class="form-control" value="<?php echo $data['utility']['prices']['lv3']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                            <div class="price-col"><label>Mức 1</label><input type="number" name="price_lv1" class="form-control" <?php echo Auth::isAdmin() ? '' : 'readonly'; ?> value="<?php echo $data['utility']['prices']['lv1']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                            <div class="price-col"><label>Mức 2</label><input type="number" name="price_lv2" class="form-control" <?php echo Auth::isAdmin() ? '' : 'readonly'; ?> value="<?php echo $data['utility']['prices']['lv2']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
+                            <div class="price-col"><label>Ngoài</label><input type="number" name="price_lv3" class="form-control" <?php echo Auth::isAdmin() ? '' : 'readonly'; ?> value="<?php echo $data['utility']['prices']['lv3']; ?>" style="padding: 5px; font-size: 0.9em;"></div>
                         </div>
                         <div style="font-size: 0.75rem; color: #888; font-style: italic; margin-bottom: 10px;">* Lưu ý: Thay đổi đơn giá áp dụng cho toàn tòa nhà.</div>
 
