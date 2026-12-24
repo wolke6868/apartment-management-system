@@ -122,12 +122,20 @@ class BuildingsControllers extends Controller {
         $id = (int)$building->id;
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            // Thực hiện xóa
-            if ($this->buildingModel->deleteBuilding($id)) {
+            // Không xóa tòa nhà còn hóa đơn. Khóa ngoại RESTRICT chặn cả trường hợp hóa đơn vừa được tạo.
+            $deleted = false;
+            if (!$this->model('Bill')->countByBuilding($id)) {
+                try {
+                    $deleted = $this->buildingModel->deleteBuilding($id);
+                } catch (PDOException $e) {
+                    error_log('Building not deleted, SQLSTATE ' . $e->getCode());
+                }
+            }
+            if ($deleted) {
                 $this->removeMedia('buildings', $building->image);
                 flash('msg_flash', 'Đã xóa tòa nhà thành công!', 'success');
             } else {
-                flash('msg_flash', 'Không thể xóa tòa nhà này', 'error');
+                flash('msg_flash', 'Không thể xóa tòa nhà: các căn hộ của tòa đã có hóa đơn, lịch sử thu phí phải được giữ lại.', 'error');
             }
             header('location: ' . URLROOT . '/buildings');
         } else {

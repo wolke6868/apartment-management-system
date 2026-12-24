@@ -122,6 +122,8 @@ Migration 002 buộc mọi tài khoản còn dùng MD5 (kể cả admin) phải 
 E:\xampp\php\php.exe scripts\reset-password.php <email admin>
 ```
 
+Migration 005 (chủ sở hữu hóa đơn) dừng lại nếu có hóa đơn trỏ tới căn hộ không còn tồn tại; xem [database/migrations/README.md](../database/migrations/README.md).
+
 Database mới chỉ cần `schema.sql`. `seed-db.ps1` cần `php` trong `PATH` để băm mật khẩu demo.
 
 ### Dựng lại từ đầu
@@ -137,7 +139,9 @@ Chỉ cần khi `E:\dev\mariadb-test` chưa tồn tại:
 .\scripts\smoke-test.ps1
 ```
 
-Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42). Sau khi sửa nghiệp vụ (2026-12-24): 39 PASS, 1 FAIL (T42: dashboard cư dân chưa hoàn thiện).
+Chỉ gọi `127.0.0.1`, không tự theo redirect, không tải tài nguyên phụ. Kết quả lưu ở `.runtime\logs\smoke-results.csv`. Kết quả baseline ngày 2026-12-22: 25 PASS, 13 FAIL, 2 BLOCKED. Sau khi sửa phân quyền (2026-12-24): 38 PASS, 2 FAIL (T15, T42). Sau khi sửa nghiệp vụ (2026-12-24): 39 PASS, 1 FAIL (T42: dashboard cư dân chưa hoàn thiện). Sau cổng cư dân (2026-12-24): 40 PASS, 0 FAIL; T42 kiểm tra tổng chưa thanh toán của chính cư dân.
+
+Cổng cư dân: `.\scripts\test-resident-portal.ps1` và `.\scripts\test-browser-resident.ps1` ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)).
 
 ```powershell
 .\scripts\test-authorization.ps1

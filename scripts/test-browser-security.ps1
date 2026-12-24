@@ -293,10 +293,10 @@ INSERT INTO users (fullname,email,phone,password,avatar,role) VALUES $(@(1..12 |
     Show '/apartments?building_id=1'
     Submit "document.querySelector('a[href`$=""/apartments/dashboard/2""]').click()"
     Add-Result 'apartment list link opens the room dashboard' ((Eval-Js 'location.pathname') -match '/apartments/dashboard/2$' -and (Text 'body').Contains('Demo Tower A-102'))
-    Show '/residents/edit/2'
+    Show '/residents/edit/1'
     Fill @{ fullname = "$Vi Two & <b>" }
     Submit "document.querySelector('[name=fullname]').form.requestSubmit()"
-    Add-Result 'edit resident form' ((Val 'SELECT HEX(fullname) FROM residents WHERE id=2') -eq (Hex "$Vi Two & <b>"))
+    Add-Result 'edit resident form' ((Val 'SELECT HEX(fullname) FROM residents WHERE id=1') -eq (Hex "$Vi Two & <b>"))
 
     Show '/services?building_id=1'
     Test-Inert 'services'

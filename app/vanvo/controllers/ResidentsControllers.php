@@ -619,7 +619,17 @@ class ResidentsControllers extends Controller {
                 $this->redirect('/residents/edit/' . $id);
             }
             try {
-                $this->residentModel->updateResident($dataRes);
+                // Hồ sơ đã đứng tên hóa đơn: không đổi được danh tính, kẻo lịch sử chuyển sang người khác.
+                $refused = Database::transaction(function () use ($id, $resident, $changed, $dataRes) {
+                    $this->residentModel->lockResident($id);
+                    if (array_intersect($changed, $this->lockedFields($resident))) return true;
+                    $this->residentModel->updateResident($dataRes);
+                    return false;
+                });
+                if ($refused) {
+                    flash('msg_flash', 'Lỗi: hồ sơ đã đứng tên hóa đơn nên không đổi được thông tin định danh. Người mới phải có hồ sơ mới. Chưa thay đổi gì.', 'error');
+                    $this->redirect('/residents/edit/' . $id);
+                }
             } catch (PDOException $e) {
                 if (!Database::isDuplicate($e)) throw $e;
                 flash('msg_flash', 'Lỗi: số giấy tờ tùy thân đã thuộc hồ sơ khác. Chưa thay đổi gì.', 'error');
@@ -653,19 +663,41 @@ class ResidentsControllers extends Controller {
             flash('msg_flash', 'Cập nhật thành công!', 'success');
             header('location: ' . URLROOT . '/residents?building_id=' . $building_id_post); exit;
         }
-        $this->view('residents/edit_manager', ['resident' => $resident]);
+        $this->view(Auth::isAdmin() ? 'residents/edit' : 'residents/edit_manager',
+            ['resident' => $resident, 'locked' => $this->lockedFields($resident)]);
     }
 
-    public function delete($resident_id) {
-        $resident_id = (int)Auth::requireResidentControl($resident_id)->id;
+    /**
+     * Fields that may no longer change once bills name this profile: the identity, and the e-mail when the
+     * account has none yet (activating the account would turn the profile's address into its login name).
+     */
+    private function lockedFields($resident) {
+        if (!$this->model('Bill')->countByResident($resident->id)) return [];
+        $account = $resident->user_id ? $this->userModel->getUserById($resident->user_id) : false;
+        $fields = ResidentInput::IDENTITY_FIELDS;
+        if (!$account || !$account->email) $fields[] = 'email';
+        return $fields;
+    }
+
+    public function delete($resident_id) {        $resident_id = (int)Auth::requireResidentControl($resident_id)->id;
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             // Trả phòng và xóa hồ sơ cùng lúc. Hóa đơn cũ và tài khoản đăng nhập được giữ lại.
-            Database::transaction(function () use ($resident_id) {
-                $this->apartmentModel->removeResidentFromApartment($resident_id);
-                $this->residentModel->deleteResident($resident_id);
-            });
-            flash('msg_flash', 'Đã xóa cư dân.', 'success');
+            // Hồ sơ đã đứng tên hóa đơn phát hành thì không xóa được: chủ sở hữu hóa đơn phải còn.
+            $deleted = false;
+            if (!$this->model('Bill')->countByResident($resident_id)) {
+                try {
+                    Database::transaction(function () use ($resident_id) {
+                        $this->apartmentModel->removeResidentFromApartment($resident_id);
+                        $this->residentModel->deleteResident($resident_id);
+                    });
+                    $deleted = true;
+                } catch (PDOException $e) {
+                    error_log('Resident not deleted, SQLSTATE ' . $e->getCode());
+                }
+            }
+            if ($deleted) flash('msg_flash', 'Đã xóa cư dân.', 'success');
+            else flash('msg_flash', 'Không thể xóa cư dân đã đứng tên hóa đơn: lịch sử thu phí phải được giữ lại. Có thể gỡ cư dân khỏi phòng.', 'error');
         }
         if ($building = Auth::id($_POST['return_building'] ?? null)) header('location: ' . URLROOT . '/residents?building_id=' . $building);
         elseif ($room = Auth::id($_POST['return_room'] ?? null)) header('location: ' . URLROOT . '/residents/assign_manager/' . $room);

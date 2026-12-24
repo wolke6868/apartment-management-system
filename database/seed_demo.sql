@@ -104,10 +104,14 @@ INSERT INTO bills (id, room_id, month, total_money, status, paid_at) VALUES
 (5, 2, @m,  3350000, 0, NULL),
 (7, 1, @ppm, 3290000, 0, NULL);
 
--- Issued bills: unpaid of an earlier period, paid, unpaid of the current period.
+-- Issued bills: unpaid of an earlier period, paid, unpaid of the current period. Owners are set below.
 INSERT INTO bills (id, room_id, month, total_money, issued_at, calculation_snapshot, status, paid_at) VALUES
 (2, 2, @pm, 4418800, NOW(), JSON_OBJECT('v', 1, 'period', @pm, 'items', JSON_OBJECT('rent', 3000000, 'water', 108800, 'vehicle', 1000000, 'service', 100000, 'management', 210000), 'total', 4418800, 'water', JSON_OBJECT('opening', 0, 'closing', 8, 'lines', JSON_ARRAY())), 0, NULL),
 (3, 4, @pm, 6376400, NOW(), JSON_OBJECT('v', 1, 'period', @pm, 'items', JSON_OBJECT('rent', 5500000, 'water', 186400, 'vehicle', 120000, 'service', 150000, 'management', 420000), 'total', 6376400, 'water', JSON_OBJECT('opening', 0, 'closing', 12, 'lines', JSON_ARRAY())), 1, NOW()),
 (6, 4, @m,  6434000, NOW(), JSON_OBJECT('v', 1, 'period', @m, 'items', JSON_OBJECT('rent', 5500000, 'water', 244000, 'vehicle', 120000, 'service', 150000, 'management', 420000), 'total', 6434000, 'water', JSON_OBJECT('opening', 12, 'closing', 27, 'lines', JSON_ARRAY())), 0, NULL);
+
+-- Ownership is recorded at issue time: only the issued bills have an owner, legacy bills stay without one.
+UPDATE bills SET billed_resident_id = 2, billed_user_id = 5 WHERE id = 2;
+UPDATE bills SET billed_resident_id = 3, billed_user_id = 6 WHERE id IN (3, 6);
 
 COMMIT;

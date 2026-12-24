@@ -138,7 +138,7 @@ try {
     Test-Action 'confirm payment' $mgr $admin '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = $shown } "SELECT status FROM bills WHERE room_id=2 AND month='$month'" '1' -PostOnly
     Test-Action 'room services' $mgr $admin '/residents/save_services' @{ room_id = '1'; 'services[]' = '2' } 'SELECT GROUP_CONCAT(service_id) FROM apartment_services WHERE apartment_id=1' '2' -PostOnly
     Test-Action 'management fee' $mgr $admin '/residents/save_management' @{ room_id = '1'; management_price = '6500' } 'SELECT management_price FROM apartments WHERE id=1' '6500' -PostOnly
-    Test-Action 'edit resident' $mgr $admin '/residents/edit/2' @{ fullname = 'Csrf Edited Resident'; phone = '0000000005'; id_card = 'TEST00000002'; email = 'resident2@example.test'; dob = '1991-02-02'; gender = 'Nam' } 'SELECT fullname FROM residents WHERE id=2' 'Csrf Edited Resident'
+    Test-Action 'edit resident' $mgr $admin '/residents/edit/1' @{ fullname = 'Csrf Edited Resident'; phone = '0000000004'; id_card = 'TEST00000001'; email = 'resident1@example.test'; dob = '1990-01-01'; gender = 'Nam' } 'SELECT fullname FROM residents WHERE id=1' 'Csrf Edited Resident'
     Test-Action 'add vehicle' $mgr $admin '/residents/add_vehicle' @{ resident_id = '1'; building_id = '1'; basement_id = '1'; vehicle_type = 'car'; license_plate = 'CSRF-1'; brand = 'x' } "SELECT COUNT(*) FROM vehicles WHERE license_plate='CSRF-1'" '1' -PostOnly
     Test-Action 'delete vehicle' $mgr $admin '/residents/delete_vehicle/1' @{} 'SELECT COUNT(*) FROM vehicles WHERE id=1' '0' -PostOnly
     Test-Action 'unassign room' $mgr $admin '/residents/unassign/2' @{} 'SELECT IFNULL(resident_id,0) FROM apartments WHERE id=2' '0' -PostOnly

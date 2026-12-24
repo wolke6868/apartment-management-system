@@ -338,10 +338,11 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Add-Result $g 'admin reset ends the open session and the old password' ($t4.Length -eq 20 -and -not (Test-LoggedIn $s2.Who) -and -not (Login 'tm@example.test' $NewPass).Ok)
     Add-Result $g 'reset target must be a manager' ((Send-Http $admin '/managers/reset_password/1' @{}).Status -eq 404)
     Sql "DELETE FROM users WHERE email='tm@example.test'"
-    $s3 = Login 'resident2@example.test' (Get-DemoPassword 'resident2')
+    # a fixture account without any bill: accounts that own bills cannot be deleted
+    Sql "INSERT INTO users (id, fullname, email, phone, password, role, password_changed_at) SELECT 71, 'Deleted Fixture', 'deleted.fixture@example.test', '0000000071', password, 'resident', NOW() FROM users WHERE id=4"
+    $s3 = Login 'deleted.fixture@example.test' (Get-DemoPassword 'resident1')
     Add-Result $g 'session is valid before the account is deleted' (Test-LoggedIn $s3.Who)
-    Sql 'UPDATE residents SET user_id=NULL WHERE user_id=5'
-    Sql 'DELETE FROM users WHERE id=5'
+    Sql 'DELETE FROM users WHERE id=71'
     Add-Result $g 'session of a deleted account is rejected' (-not (Test-LoggedIn $s3.Who))
 
     # command line recovery for admin accounts
@@ -578,7 +579,8 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Add-Result $g '4 + 5. resident logs in and must change the password' ($s.To -eq '/users/change_password' -and (Send-Http $s.Who '/dashboard').Location -eq "$Base/users/change_password")
     $null = Send-Http $s.Who '/users/change_password' @{ current_password = $t2; new_password = $NewPass; confirm_password = $NewPass }
     $dash = Send-Http $s.Who '/dashboard'
-    Add-Result $g '6. resident uses the dashboard and the own profile' ($dash.Status -eq 200 -and $dash.Body -match 'bill-card' -and (Send-Http $s.Who '/users/profile').Body -match 'onboard@example.test')
+    # not yet in an apartment: own details and an empty state, no bill card
+    Add-Result $g '6. resident uses the dashboard and the own profile' ($dash.Status -eq 200 -and $dash.Body -match 'id="resident-info"' -and $dash.Body -notmatch 'class="bill-card"' -and (Send-Http $s.Who '/users/profile').Body -match 'onboard@example.test')
     Add-Result $g 'the used temporary password no longer works' (-not (Login 'onboard@example.test' $t2).Ok)
     $s.Who.Token = Get-Token (Send-Http $s.Who '/users/profile').Body
     $out = Send-Http $s.Who '/users/logout' @{}

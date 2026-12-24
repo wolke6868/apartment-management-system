@@ -13,6 +13,7 @@
 | `002_reset_legacy_credentials` | Every remaining salted-MD5 credential, admin included, needs a reset; its sessions end. No hash changes. |
 | `003_unique_user_email` | `users.email` nullable and UNIQUE; empty becomes NULL. Stops, changing nothing, on duplicate or non-ASCII/blank addresses. |
 | `004_bill_issuance` | `bills.issued_at` and `bills.calculation_snapshot` (JSON). Existing rows stay NULL: legacy bills, see [BILLING_LOGIC.md](../../docs/BILLING_LOGIC.md). No existing value changes. |
+| `005_bill_ownership` | `bills.billed_resident_id`, `billed_user_id`; `RESTRICT` keys from `bills` to apartments, residents, users. Existing rows get no owner. The runner stops, changing nothing, if a bill points to a missing apartment. |
 
 ## Before migrating
 
@@ -25,6 +26,21 @@ After 002 no legacy admin can log in: run `scripts/reset-password.php` on the se
 
 If 003 stops on a conflict, decide per account (ids are reported) which address is right, correct it by hand,
 and run the migration again. Accounts are never deleted or merged automatically.
+
+If 005 stops on bills of a missing apartment, do not delete them: decide what they belong to, then run it again.
+
+## Rollback of 005
+
+Stop the application, put the previous code back, then:
+
+```sql
+ALTER TABLE bills DROP FOREIGN KEY fk_bill_user, DROP FOREIGN KEY fk_bill_resident, DROP FOREIGN KEY fk_bill_apartment;
+ALTER TABLE bills DROP COLUMN billed_user_id, DROP COLUMN billed_resident_id;
+DELETE FROM schema_migrations WHERE version = '005_bill_ownership';
+```
+
+Once bills have been issued with an owner this destroys the ownership record: export `id`, `billed_resident_id`
+and `billed_user_id` first. Without the keys, deleting a building orphans bills again.
 
 ## Rollback of 004
 

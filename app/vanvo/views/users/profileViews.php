@@ -90,6 +90,16 @@
     }
 }
 
+/* Small screens: the sidebar moves above the form and the page scrolls */
+@media (max-width: 800px) {
+    body { display: block; height: auto; overflow: auto; }
+    .sidebar { width: 100%; padding: 20px; }
+    .avatar-container { display: none; }
+    .menu-group { flex-direction: row; justify-content: center; }
+    .main-content { padding: 15px; }
+    .profile-card { padding: 20px; }
+}
+
     </style>
 </head>
 <body>

@@ -1,4 +1,4 @@
--- Current schema of the Apartment system (structure only; includes migrations 001-004).
+-- Current schema of the Apartment system (structure only; includes migrations 001-005).
 -- Source: old phpMyAdmin dump. NOT yet compared with the live database on port 3306.
 -- Import only into apartment_test (scripts/setup-db.ps1).
 
@@ -67,6 +67,8 @@ CREATE TABLE `bills` (
   `total_money` int(11) NOT NULL DEFAULT 0,
   `issued_at` datetime DEFAULT NULL,
   `calculation_snapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`calculation_snapshot`)),
+  `billed_resident_id` int(11) DEFAULT NULL,
+  `billed_user_id` int(11) DEFAULT NULL,
   `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '0: Chưa thanh toán, 1: Đã thanh toán',
   `paid_at` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -253,7 +255,7 @@ CREATE TABLE `schema_migrations` (
   PRIMARY KEY (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication'), ('002_reset_legacy_credentials'), ('003_unique_user_email'), ('004_bill_issuance');
+INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication'), ('002_reset_legacy_credentials'), ('003_unique_user_email'), ('004_bill_issuance'), ('005_bill_ownership');
 
 -- --------------------------------------------------------
 
@@ -283,7 +285,9 @@ ALTER TABLE `basements`
 
 ALTER TABLE `bills`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `unique_bill` (`room_id`,`month`);
+  ADD UNIQUE KEY `unique_bill` (`room_id`,`month`),
+  ADD KEY `billed_resident_id` (`billed_resident_id`),
+  ADD KEY `billed_user_id` (`billed_user_id`);
 
 -- Indexes for table `buildings`
 
@@ -417,6 +421,13 @@ ALTER TABLE `apartment_services`
 
 ALTER TABLE `basements`
   ADD CONSTRAINT `basements_ibfk_1` FOREIGN KEY (`building_id`) REFERENCES `buildings` (`id`) ON DELETE CASCADE;
+
+-- Constraints for table `bills`
+
+ALTER TABLE `bills`
+  ADD CONSTRAINT `fk_bill_apartment` FOREIGN KEY (`room_id`) REFERENCES `apartments` (`id`),
+  ADD CONSTRAINT `fk_bill_resident` FOREIGN KEY (`billed_resident_id`) REFERENCES `residents` (`id`),
+  ADD CONSTRAINT `fk_bill_user` FOREIGN KEY (`billed_user_id`) REFERENCES `users` (`id`);
 
 -- Constraints for table `building_managers`
 

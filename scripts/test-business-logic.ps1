@@ -117,8 +117,12 @@ try {
     $null = Send-Post $admin '/residents/unassign/2' @{}
     Check 'status' 'unassign keeps a maintenance room in maintenance' ((Room 2) -eq '-|maintenance') (Room 2)
     $null = Send-Post $admin '/residents/delete/3' @{ return_building = 2 }
-    Check 'status' 'delete resident -> room available' ((Room 4) -eq '-|available') (Room 4)
-    Check 'status' 'bills and login account are kept' ((Count-Of 'bills') -eq $bills -and (Count-Of 'users WHERE id=6') -eq '1' -and (Count-Of 'residents WHERE id=3') -eq '0')
+    Check 'status' 'a resident who owns bills is not deleted' ((Room 4) -eq '3|rented' -and (Count-Of 'residents WHERE id=3') -eq '1') (Room 4)
+    # resident 1 has legacy bills only (no recorded owner)
+    Sql "UPDATE apartments SET resident_id=1, status='rented' WHERE id=1"
+    $null = Send-Post $admin '/residents/delete/1' @{ return_building = 1 }
+    Check 'status' 'delete resident -> room available' ((Room 1) -eq '-|available') (Room 1)
+    Check 'status' 'bills and login account are kept' ((Count-Of 'bills') -eq $bills -and (Count-Of 'users WHERE id=4') -eq '1' -and (Count-Of 'residents WHERE id=1') -eq '0')
 
     # ------------------------------------------------------------ assignment to exactly one room
     & "$PSScriptRoot\seed-db.ps1" | Out-Null

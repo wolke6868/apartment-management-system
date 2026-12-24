@@ -103,8 +103,14 @@ hoặc phát hành lại.
 “đã phát hành”; số client gửi chỉ để đối chiếu với `total_money`; không tính lại; ghi `status = 1`, `paid_at`
 một lần. Đây là ghi nhận thu thủ công, không phải cổng thanh toán. Không có thao tác hủy thu.
 
-Trang chi tiết phòng liệt kê hóa đơn các kỳ trước và cho thu từng hóa đơn đã phát hành. Hóa đơn gắn với căn,
-không gắn với cư dân: khi cư dân đã chuyển đi, hóa đơn cũ vẫn ở căn đó.
+Trang chi tiết phòng liệt kê hóa đơn các kỳ trước và cho thu từng hóa đơn đã phát hành. Với nhân sự, hóa đơn
+gắn với căn: khi cư dân đã chuyển đi, hóa đơn cũ vẫn ở căn đó.
+
+### Chủ sở hữu (migration 005)
+
+Khi phát hành, server lưu `billed_resident_id` (hồ sơ đang đứng tên căn) và `billed_user_id` (tài khoản của hồ
+sơ đó). Cư dân chỉ xem hóa đơn có chủ sở hữu là mình, kể cả sau khi chuyển phòng; hóa đơn cũ không có chủ sở
+hữu và chỉ nhân sự xem. Chi tiết: [RESIDENT_PORTAL.md](RESIDENT_PORTAL.md).
 
 `UNIQUE(room_id, month)` chặn hai hóa đơn cùng kỳ. Lỗi khi ghi thì rollback.
 
@@ -129,7 +135,9 @@ Migration không điền `issued_at` hay snapshot cho dòng cũ và không đổ
 - Import CSV theo tòa: nhiều hồ sơ. Import vào một căn: file chỉ được có một hồ sơ và căn phải nhận được,
   nếu không thì từ chối trước khi ghi.
 - Số giấy tờ tùy thân: 6–20 chữ số hoặc chữ cái. Chỉ là kiểm tra định dạng, không xác minh giấy tờ.
-- Gỡ hoặc xóa cư dân: căn về `available` (căn bảo trì giữ nguyên); hóa đơn và tài khoản đăng nhập được giữ.
+- Gỡ cư dân: căn về `available` (căn bảo trì giữ nguyên); hóa đơn và tài khoản đăng nhập được giữ.
+- Không xóa được tòa nhà, căn hộ, hồ sơ cư dân hoặc tài khoản mà một hóa đơn đang trỏ tới (khóa ngoại
+  `RESTRICT`). Cư dân không đứng tên hóa đơn nào thì vẫn xóa được.
 - Biển số xe: không trùng (không phân biệt hoa thường), kiểm tra và ghi dưới một khóa `GET_LOCK`.
 - Chỉ số nước cũ không khớp kỳ trước: hiển thị cảnh báo, không tự sửa. Chỉ sửa được kỳ hiện tại chưa phát
   hành và chưa thu.
@@ -138,10 +146,7 @@ Migration không điền `issued_at` hay snapshot cho dòng cũ và không đổ
 
 Chưa hỗ trợ: hủy hoặc phát hành lại hóa đơn; hủy xác nhận thu; phát hành cho kỳ đã qua (kỳ không phát hành
 kịp thì không có hóa đơn); ghi số lượng sử dụng dịch vụ; nhiều người trong một hộ; phí xe khi một người đứng
-tên nhiều căn; cư dân tự xem hóa đơn. `service_prices` và `buildings.fee_*` không được dùng.
-
-`bills` không có khóa ngoại tới căn hộ (có từ trước): xóa tòa nhà thì dòng hóa đơn vẫn còn trong database nhưng không
-truy cập được từ ứng dụng. Trước khi xóa tòa nhà, hãy thu hoặc đối chiếu các hóa đơn còn nợ.
+tên nhiều căn; gán chủ sở hữu cho hóa đơn cũ trên giao diện. `service_prices` và `buildings.fee_*` không được dùng.
 
 Đề xuất migration (chưa áp dụng):
 

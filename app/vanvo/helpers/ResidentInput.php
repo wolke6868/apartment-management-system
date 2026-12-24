@@ -2,6 +2,8 @@
 /** Server-side rules of a resident profile, matching the columns of the residents table. */
 class ResidentInput {
     const FIELDS = ['fullname', 'phone', 'id_card', 'email', 'dob', 'gender'];
+    /** Who the person is. Phone and e-mail are contact details. */
+    const IDENTITY_FIELDS = ['fullname', 'id_card', 'dob', 'gender'];
 
     /** Trimmed strings; an empty birth date becomes NULL. */
     public static function normalize(array $input) {

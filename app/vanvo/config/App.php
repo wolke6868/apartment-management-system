@@ -24,6 +24,7 @@ class App {
                          'reset_account' => 'POST', 'link_building' => 'POST'],
         'services'   => ['index' => 'GET', 'add' => 'POST', 'update' => 'POST', 'delete' => 'POST'],
         'media'      => ['avatar' => 'GET', 'building' => 'GET'],
+        'portal'     => ['bills' => 'GET', 'bill' => 'GET'],
     ];
 
     /** URLs that existing redirects already use. */
