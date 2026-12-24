@@ -116,6 +116,12 @@ Database đã có từ trước được nâng cấp bằng migration (sao lưu 
 .\scripts\migrate-db.ps1
 ```
 
+Migration 002 buộc mọi tài khoản còn dùng MD5 (kể cả admin) phải cấp lại mật khẩu; khôi phục admin:
+
+```powershell
+E:\xampp\php\php.exe scripts\reset-password.php <email admin>
+```
+
 Database mới chỉ cần `schema.sql`. `seed-db.ps1` cần `php` trong `PATH` để băm mật khẩu demo.
 
 ### Dựng lại từ đầu
@@ -150,6 +156,8 @@ Test xác thực và phiên, xem [AUTHENTICATION.md](AUTHENTICATION.md). Cũng *
 ```
 
 Kiểm tra không còn thông tin ngân hàng, mật khẩu hay hash trên giao diện, tài khoản mới có mật khẩu tạm riêng, và lỗi cấu hình không lộ thông tin. Script tạo hai tài khoản tạm rồi **nạp lại seed**, và đổi tạm `.local\app-db.ini` rồi khôi phục.
+
+Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\check-orphan-accounts.php`. Quy trình xử lý và cấp tài khoản cư dân: [AUTHENTICATION.md](AUTHENTICATION.md).
 
 ## 9. Log
 

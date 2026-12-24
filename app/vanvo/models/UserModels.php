@@ -27,16 +27,17 @@ class UserModels {
         return $this->db->single();
     }
 
-    /** The account for a login name. E-mail has no unique index: an ambiguous one matches nothing. */
+    /** The account for a login name (users.email is unique; NULL accounts cannot log in). */
     public function findLoginAccount($email) {
-        if ($email === '') return false;
+        $email = Email::normalize($email);
+        if ($email === null) return false;
         $this->db->query("SELECT *, (temp_password_expires_at IS NOT NULL AND temp_password_expires_at <= NOW()) AS temp_expired
                           FROM users WHERE email = :email LIMIT 2");
         $this->db->bind(':email', $email);
         $rows = $this->db->resultSet();
         // The column collation ignores accents and some invisible characters. Require the same text (ignoring
         // case), or variants of one address would each get their own throttle counters.
-        return count($rows) === 1 && mb_strtolower($rows[0]->email, 'UTF-8') === mb_strtolower($email, 'UTF-8')
+        return count($rows) === 1 && Email::key($rows[0]->email) === Email::key($email)
             ? $rows[0] : false;
     }
 
@@ -45,8 +46,8 @@ class UserModels {
         $this->db->query("SELECT id FROM users WHERE id <> :id AND (phone = :phone OR (:e1 <> '' AND email = :e2)) LIMIT 1");
         $this->db->bind(':id', (int)$exceptId);
         $this->db->bind(':phone', $phone);
-        $this->db->bind(':e1', $email);
-        $this->db->bind(':e2', $email);
+        $this->db->bind(':e1', Email::normalize($email));
+        $this->db->bind(':e2', Email::normalize($email));
         return (bool)$this->db->single();
     }
 
@@ -56,7 +57,9 @@ class UserModels {
      * The plain temporary password exists only in the returned array.
      */
     public function createAccount($fullname, $email, $phone, $role, $issue) {
-        $temporary = ($issue && $email !== '') ? PasswordHelper::temporary() : null;
+        $email = Email::normalize($email);
+        if ($email !== null && !Email::isValid($email)) throw new InvalidArgumentException('Invalid e-mail address.');
+        $temporary = ($issue && $email !== null) ? PasswordHelper::temporary() : null;
         $hash = $temporary === null ? PasswordHelper::UNUSABLE : PasswordHelper::hash($temporary);
 
         $this->db->query('INSERT INTO users (fullname, email, phone, password, salt, role, avatar,
@@ -124,6 +127,7 @@ class UserModels {
     }
 
     public function setEmail($id, $email) {
+        if (!Email::isValid($email)) throw new InvalidArgumentException('Invalid e-mail address.');
         $this->db->query('UPDATE users SET email = :email WHERE id = :id');
         $this->db->bind(':email', $email);
         $this->db->bind(':id', (int)$id);

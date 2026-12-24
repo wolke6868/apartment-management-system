@@ -1,5 +1,7 @@
 <?php
 class ManagersControllers extends Controller {
+    const DUPLICATE = 'Số điện thoại hoặc email đã thuộc một tài khoản. Chưa thay đổi gì.';
+
     public function __construct() {
         Auth::requireRole(Auth::ADMIN);
         $this->managerModel = $this->model('Manager');
@@ -50,7 +52,8 @@ class ManagersControllers extends Controller {
                     flash('msg_flash', $error, 'error');
                 } else {
                     $account = $this->createManagerAccount($fullname, $email, $phone, $building_id);
-                    $this->showCredentials([$account], URLROOT . '/managers/assign/' . $building_id);
+                    if ($account) $this->showCredentials([$account], URLROOT . '/managers/assign/' . $building_id);
+                    flash('msg_flash', self::DUPLICATE, 'error');
                 }
             }
             
@@ -121,8 +124,8 @@ class ManagersControllers extends Controller {
                     } elseif ($this->newAccountError($fullname, $phone, $email) !== null) {
                         $count_error++;
                     } else {
-                        $issued[] = $this->createManagerAccount($fullname, $email, $phone, $building_id);
-                        $count_success++;
+                        $account = $this->createManagerAccount($fullname, $email, $phone, $building_id);
+                        if ($account) { $issued[] = $account; $count_success++; } else { $count_error++; }
                     }
                 }
                
@@ -166,7 +169,8 @@ class ManagersControllers extends Controller {
                 flash('msg_flash', $error, 'error');
             } else {
                 $account = $this->createManagerAccount($data['fullname'], $data['email'], $data['phone'], null);
-                $this->showCredentials([$account], URLROOT . '/managers');
+                if ($account) $this->showCredentials([$account], URLROOT . '/managers');
+                flash('msg_flash', self::DUPLICATE, 'error');
             }
         }
         $this->view('managers/add');
@@ -202,8 +206,8 @@ class ManagersControllers extends Controller {
             $phone = trim($_POST['phone']);
             $email = trim($_POST['email']);
 
-            $emailChanged = $email !== $manager->email;
-            if (($emailChanged && !filter_var($email, FILTER_VALIDATE_EMAIL))
+            $emailChanged = Email::normalize($email) !== $manager->email;
+            if (($emailChanged && !Email::isValid(Email::normalize($email)))
                     || $this->userModel->identifierTaken($phone !== $manager->phone ? $phone : null, $emailChanged ? $email : '', $id)) {
                 flash('msg_flash', 'Lỗi: email không hợp lệ, hoặc SĐT/email đã thuộc tài khoản khác.', 'error');
                 $this->redirect('/managers/edit/' . $id);
@@ -225,7 +229,13 @@ class ManagersControllers extends Controller {
             }
 
             // 1. Cập nhật thông tin cá nhân
-            $this->managerModel->updateManager($id, $fullname, $email, $phone, $avatar);
+            try {
+                $this->managerModel->updateManager($id, $fullname, $email, $phone, $avatar);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', self::DUPLICATE, 'error');
+                $this->redirect('/managers/edit/' . $id);
+            }
             if ($emailChanged) $this->userModel->revokeSessions($id); // đổi tên đăng nhập -> đăng nhập lại
 
             // 2. Cập nhật phân công (Lấy danh sách checkbox)
@@ -243,7 +253,7 @@ class ManagersControllers extends Controller {
         $this->requirePost();
         Csrf::validate();
         $back = '/managers/edit/' . (int)$manager->id;
-        if ($manager->email === '' || $this->userModel->identifierTaken(null, $manager->email, $manager->id)) {
+        if (!$manager->email || $this->userModel->identifierTaken(null, $manager->email, $manager->id)) {
             flash('msg_flash', 'Lỗi: tài khoản cần một email đăng nhập riêng trước khi cấp mật khẩu.', 'error');
             $this->redirect($back);
         }
@@ -253,19 +263,25 @@ class ManagersControllers extends Controller {
 
     private function newAccountError($fullname, $phone, $email) {
         if ($fullname === '' || $phone === '' || $email === '') return 'Vui lòng điền đầy đủ thông tin!';
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Email không hợp lệ.';
+        if (!Email::isValid($email)) return 'Email không hợp lệ.';
         if ($this->userModel->identifierTaken($phone, $email)) {
             return 'Số điện thoại hoặc email đã thuộc một tài khoản. Nếu là Manager có sẵn, hãy gán từ danh sách.';
         }
         return null;
     }
 
+    /** Null if another request took the phone or e-mail in the meantime (nothing is left behind). */
     private function createManagerAccount($fullname, $email, $phone, $building_id) {
-        return Database::transaction(function () use ($fullname, $email, $phone, $building_id) {
-            $account = $this->userModel->createAccount($fullname, $email, $phone, Auth::MANAGER, true);
-            if ($building_id) $this->managerModel->assignManagerToBuilding($account['id'], $building_id);
-            return $account;
-        });
+        try {
+            return Database::transaction(function () use ($fullname, $email, $phone, $building_id) {
+                $account = $this->userModel->createAccount($fullname, $email, $phone, Auth::MANAGER, true);
+                if ($building_id) $this->managerModel->assignManagerToBuilding($account['id'], $building_id);
+                return $account;
+            });
+        } catch (PDOException $e) {
+            if (!Database::isDuplicate($e)) throw $e;
+            return null;
+        }
     }
     
     // 7. XÓA MANAGER (Global)

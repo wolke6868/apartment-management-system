@@ -1,4 +1,4 @@
--- Current schema of the Apartment system (structure only; includes migration 001).
+-- Current schema of the Apartment system (structure only; includes migrations 001-003).
 -- Source: old phpMyAdmin dump. NOT yet compared with the live database on port 3306.
 -- Import only into apartment_test (scripts/setup-db.ps1).
 
@@ -172,7 +172,7 @@ CREATE TABLE `service_prices` (
 CREATE TABLE `users` (
   `id` int(11) NOT NULL,
   `fullname` varchar(100) NOT NULL,
-  `email` varchar(100) NOT NULL,
+  `email` varchar(100) DEFAULT NULL,
   `phone` varchar(20) NOT NULL,
   `password` varchar(255) NOT NULL,
   `salt` varchar(50) NOT NULL DEFAULT '',
@@ -251,7 +251,7 @@ CREATE TABLE `schema_migrations` (
   PRIMARY KEY (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication');
+INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication'), ('002_reset_legacy_credentials'), ('003_unique_user_email');
 
 -- --------------------------------------------------------
 
@@ -330,7 +330,8 @@ ALTER TABLE `service_prices`
 
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `phone` (`phone`);
+  ADD UNIQUE KEY `phone` (`phone`),
+  ADD UNIQUE KEY `email` (`email`);
 
 -- Indexes for table `utility_prices`
 

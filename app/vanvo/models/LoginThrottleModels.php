@@ -26,7 +26,7 @@ class LoginThrottleModels {
     }
 
     public static function loginKeys($email) {
-        $email = mb_strtolower(trim($email), 'UTF-8');
+        $email = Email::key($email);
         return ['pair' => $email . '|' . self::source(), 'ip' => self::source(), 'email' => $email];
     }
 

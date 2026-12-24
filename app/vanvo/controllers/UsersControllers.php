@@ -105,7 +105,14 @@ class UsersControllers extends Controller {
                 }
             }
 
-            if ($this->userModel->updateProfile($user_id, $fullname, $phone, $avatarPath)) {
+            try {
+                $saved = $this->userModel->updateProfile($user_id, $fullname, $phone, $avatarPath);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
+                $this->redirect('/users/profile');
+            }
+            if ($saved) {
                 $_SESSION['user_name'] = $fullname;
                 flash('msg_flash', 'Cập nhật hồ sơ thành công!', 'success');
                 $this->redirect('/users/profile');

@@ -41,6 +41,13 @@ class ResidentModels extends Database {
         return (bool)$this->db->single();
     }
 
+    /** True if a resident profile belongs to this account. */
+    public function hasProfile($user_id) {
+        $this->db->query("SELECT id FROM residents WHERE user_id = :uid LIMIT 1");
+        $this->db->bind(':uid', $user_id);
+        return (bool)$this->db->single();
+    }
+
     // 3. Kiểm tra xem cư dân đã ở trong tòa nhà chưa
     public function checkResidentInBuilding($resident_id, $building_id) {
         $this->db->query("SELECT id FROM resident_building WHERE resident_id = :rid AND building_id = :bid");

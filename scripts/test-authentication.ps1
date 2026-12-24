@@ -123,20 +123,40 @@ try {
     $text = (& git -C $Repo show 'p0-authorization-v1:database/schema.sql') -join "`n"
     if ($LASTEXITCODE -ne 0) { throw 'cannot read the baseline schema from the tag' }
     [IO.File]::WriteAllText($baseline, $text)
-    Invoke-TestSql ("source " + ($baseline -replace '\\', '/')) $scratch | Out-Null
+    Invoke-TestSqlFile $baseline $scratch | Out-Null
     Invoke-TestSql @"
 INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
  (1,'a','a@x.test','1',MD5('x'),'s','admin'), (2,'m','m@x.test','2',MD5('x'),'s','manager'), (3,'r','r@x.test','3',MD5('x'),'s','resident'),
  (4,'t','t@x.test','4',LEFT(CONCAT('`$2y`$10`$',REPEAT('a',53)),32),'s','admin'), (5,'b','b@x.test','5','plain','', 'admin')
 "@ $scratch
     $before = Invoke-TestSql "SELECT GROUP_CONCAT(id,password,salt,role ORDER BY id) FROM users" $scratch
-    Invoke-TestSql ("source " + ("$Repo\database\migrations\001_authentication.sql" -replace '\\', '/')) $scratch | Out-Null
+    $migrations = Get-ChildItem "$Repo\database\migrations\*.sql" | Sort-Object Name
+    foreach ($m in $migrations) { Invoke-TestSqlFile $m.FullName $scratch | Out-Null }
     $flags = Invoke-TestSql "SELECT GROUP_CONCAT(id,':',reset_required ORDER BY id) FROM users" $scratch
-    Add-Result $g 'only the legacy admin keeps a usable credential' ($flags -eq '1:0,2:1,3:1,4:1,5:1') $flags
+    Add-Result $g 'no legacy or broken credential stays usable, admin included' ($flags -eq '1:1,2:1,3:1,4:1,5:1') $flags
     Add-Result $g 'hashes, salts and roles unchanged' ((Invoke-TestSql "SELECT GROUP_CONCAT(id,password,salt,role ORDER BY id) FROM users" $scratch) -eq $before)
     function Get-Shape($db) { Invoke-TestSql "SELECT table_name,column_name,ordinal_position,column_type,is_nullable,IFNULL(column_default,'-'),extra,column_key FROM information_schema.columns WHERE table_schema='$db' ORDER BY table_name,ordinal_position" }
     $diff = @(Compare-Object (Get-Shape $scratch) (Get-Shape 'apartment_test'))
     Add-Result $g 'migrated baseline has the same columns as the current schema' ($diff.Count -eq 0) "$($diff.Count) differences"
+    function Get-Keys($db) { Invoke-TestSql "SELECT table_name,index_name,seq_in_index,column_name,non_unique FROM information_schema.statistics WHERE table_schema='$db' ORDER BY 1,2,3" }
+    Add-Result $g 'and the same indexes' (@(Compare-Object (Get-Keys $scratch) (Get-Keys 'apartment_test')).Count -eq 0)
+    # 003 must stop before changing anything when addresses collide
+    foreach ($c in @(@{ n = 'same address'; a = 'd@x.test'; b = 'd@x.test' }, @{ n = 'letter case'; a = 'd@x.test'; b = 'D@X.test' },
+                     @{ n = 'accent equivalence'; a = 'd@x.test'; b = "$([char]0x00E1)@x.test" }, @{ n = 'trailing blank'; a = 'd@x.test'; b = 'e@x.test ' })) {
+        Invoke-TestSql "DROP DATABASE $scratch; CREATE DATABASE $scratch CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+        Invoke-TestSqlFile $baseline $scratch | Out-Null
+        $probe = "$Repo\.runtime\tmp\probe.sql"
+        [IO.File]::WriteAllText($probe, "SET NAMES utf8mb4; INSERT INTO users (id,fullname,email,phone,password,salt) VALUES (1,'a','$($c.a)','1','x',''),(2,'b','$($c.b)','2','x','');")
+        Invoke-TestSqlFile $probe $scratch | Out-Null
+        Remove-Item -LiteralPath $probe
+        Invoke-TestSqlFile "$Repo\database\migrations\001_authentication.sql" $scratch | Out-Null
+        $before = Invoke-TestSql "SELECT GROUP_CONCAT(id,HEX(email) ORDER BY id) FROM users" $scratch
+        $stopped = $false
+        try { Invoke-TestSqlFile "$Repo\database\migrations\003_unique_user_email.sql" $scratch 2>$null | Out-Null } catch { $stopped = $true }
+        $untouched = (Invoke-TestSql "SELECT GROUP_CONCAT(id,HEX(email) ORDER BY id) FROM users" $scratch) -eq $before -and
+            (Invoke-TestSql "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema='$scratch' AND table_name='users' AND column_name='email'") -eq '0'
+        Add-Result $g "unique migration stops on conflict without changing data: $($c.n)" ($stopped -and $untouched)
+    }
 
     # ------------------------------------------------------------ CSRF and uniform failures
     $g = 'csrf'
@@ -215,7 +235,7 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Sql "UPDATE users SET password=MD5(CONCAT('$old','s1')), salt='s1' WHERE id=1"
     Add-Result $g 'legacy md5: wrong password rejected, hash untouched' (-not (Login 'admin@example.test' 'wrong').Ok -and (Val 'SELECT salt FROM users WHERE id=1') -eq 's1')
     $s = Login 'admin@example.test' $old
-    Add-Result $g 'legacy admin logs in once and must change the password' ($s.Ok -and $s.To -eq '/users/change_password') $s.To
+    Add-Result $g 'operator-verified legacy credential (no reset flag) logs in once and must change it' ($s.Ok -and $s.To -eq '/users/change_password') $s.To
     Add-Result $g 'hash upgraded to argon2id, legacy salt removed' ((Val "SELECT CONCAT(password LIKE '`$argon2id`$%','|',salt,'|',must_change_password) FROM users WHERE id=1") -eq '1||1')
     Sql "UPDATE users SET password=MD5(CONCAT('$old','s2')), salt='s2', reset_required=1 WHERE id=2"
     Add-Result $g 'migrated legacy manager (reset required) cannot log in' (-not (Login 'manager.a@example.test' $old).Ok)
@@ -428,6 +448,175 @@ INSERT INTO users (id,fullname,email,phone,password,salt,role) VALUES
     Add-Result $g 'known phone: confirmation page, nothing written' ($r.Body -match 'residents/link_building' -and (Val $state) -eq $before)
     $r = Send-Http $admin '/residents/link_building' @{ resident_id = '1'; building_id = '2' }
     Add-Result $g 'admin links the chosen profile explicitly' ((Val 'SELECT COUNT(*) FROM resident_building WHERE resident_id=1 AND building_id=2') -eq '1' -and (Val 'SELECT user_id FROM residents WHERE id=1') -eq '4')
+
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
+    Clear-Throttle
+
+    # ------------------------------------------------------------ connection, transactions, e-mail index (CLI)
+    $unit = & php "$PSScriptRoot\test-database.php"
+    if ($LASTEXITCODE -ne 0) { throw 'database checks did not run' }
+    foreach ($line in $unit) { $c = $line -split "`t"; Add-Result $c[1] $c[2] ($c[0] -eq 'PASS') 'see test-database.php' }
+
+    # ------------------------------------------------------------ 007B: legacy admin accounts and CLI recovery
+    $g = 'legacy admin'
+    $adminPass = Get-DemoPassword 'admin'
+    $old = 'old admin phrase'
+    $open = Login 'admin@example.test' $adminPass
+    Sql "UPDATE users SET password=MD5(CONCAT('$old','s1')), salt='s1', reset_required=1 WHERE id=1"
+    Add-Result $g 'legacy admin that needs a reset cannot log in' (-not (Login 'admin@example.test' $old).Ok)
+    Add-Result $g 'and its hash is not upgraded' ((Val 'SELECT salt FROM users WHERE id=1') -eq 's1')
+    Add-Result $g 'and its open session is rejected' (-not (Test-LoggedIn $open.Who))
+    Sql 'UPDATE users SET reset_required=0 WHERE id=1'
+    $open = Login 'admin@example.test' $old
+    Sql 'UPDATE users SET reset_required=1 WHERE id=1'
+    $version = [int](Val 'SELECT auth_version FROM users WHERE id=1')
+    $out = & php "$PSScriptRoot\reset-password.php" 'ADMIN@example.test'
+    $cli = if ($LASTEXITCODE -eq 0) { $out[-1] } else { '' }
+    Add-Result $g 'CLI recovery clears the reset state and raises auth_version' ($cli.Length -eq 20 -and (Val 'SELECT CONCAT(reset_required,must_change_password,auth_version) FROM users WHERE id=1') -eq "01$($version + 1)")
+    Add-Result $g 'sessions opened before the CLI reset are invalid' (-not (Test-LoggedIn $open.Who))
+    Add-Result $g 'the CLI password leads to the forced change' ((Login 'admin@example.test' $cli).To -eq '/users/change_password')
+    foreach ($p in '/Apartment/scripts/reset-password.php', '/Apartment/../scripts/reset-password.php', '/scripts/reset-password.php',
+                   '/Apartment/%2e%2e/scripts/reset-password.php', '/Apartment/scripts/check-orphan-accounts.php') {
+        $req = [Net.HttpWebRequest]::Create("http://127.0.0.1:$WebPort$p"); $req.Proxy = $null; $req.AllowAutoRedirect = $false
+        try { $res = $req.GetResponse() } catch [Net.WebException] { $res = $_.Exception.Response }
+        $body = (New-Object IO.StreamReader($res.GetResponseStream())).ReadToEnd(); $code = [int]$res.StatusCode; $res.Close()
+        Add-Result $g "CLI script not reachable over HTTP: $p" ($code -in 400, 403, 404 -and $body -notmatch 'Temporary password|Resident accounts') "status $code"
+    }
+
+    # ------------------------------------------------------------ 007B: unique e-mail through the application
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
+    Clear-Throttle
+    $g = 'email'
+    $admin = (Login 'admin@example.test' $adminPass).Who
+    Add-Result $g 'login ignores letter case and surrounding blanks' (Login '  ADMIN@Example.Test ' $adminPass).Ok
+    $count = Val 'SELECT COUNT(*) FROM users'
+    foreach ($v in @('manager.a@example.test', 'Manager.A@EXAMPLE.test', ' manager.a@example.test ', "manager.$([char]0x00E1)@example.test")) {
+        $r = Send-Http $admin '/managers/add' @{ fullname = 'T'; phone = '0000000851'; email = $v }
+        Add-Result $g "new account refused for equivalent address [$($v.Replace([string][char]0x00E1, '<a-acute>'))]" ((Val 'SELECT COUNT(*) FROM users') -eq $count -and $r.Body -notmatch 'temp-password') "status $($r.Status)"
+    }
+    $null = Send-Http $admin '/managers/update/2' @{ fullname = 'Demo Manager A'; phone = '0000000002'; email = 'MANAGER.B@example.test' }
+    Add-Result $g 'manager edit cannot take another address in other letter case' ((Val 'SELECT email FROM users WHERE id=2') -eq 'manager.a@example.test')
+    $res1 = (Login 'resident1@example.test' (Get-DemoPassword 'resident1')).Who
+    $null = Send-Http $res1 '/users/profile' @{ fullname = 'Demo Resident One'; phone = '0000000004'; email = 'admin@example.test' }
+    Add-Result $g 'profile cannot change the e-mail' ((Val 'SELECT email FROM users WHERE id=4') -eq 'resident1@example.test')
+    $r = Send-Http $res1 '/users/profile' @{ fullname = 'Demo Resident One'; phone = '0000000001' }
+    Add-Result $g 'profile cannot take another phone' ($r.Status -eq 302 -and (Val 'SELECT phone FROM users WHERE id=4') -eq '0000000004')
+
+    $csv = @{ Field = 'file_excel'; Content = "name,phone,idcard,email,dob,gender`r`nA,0000000861,000000000861,same@example.test,1990-01-01,Nam`r`nB,0000000862,000000000862,SAME@example.test,1990-01-01,Nam`r`nC,0000000863,000000000863,not-an-address,1990-01-01,Nam`r`nD,0000000864,000000000864,,1990-01-01,Nam`r`nE,0000000865,000000000865,,1990-01-01,Nam`r`n" }
+    $r = Send-Http $admin '/residents/import' @{ return_building = '1' } $null $csv
+    Add-Result $g 'resident CSV: repeated and invalid addresses skipped' ((Val "SELECT COUNT(*) FROM users WHERE phone IN ('0000000861','0000000862','0000000863')") -eq '1' -and (Get-Issued $r.Body).Count -eq 1)
+    Add-Result $g 'resident CSV: rows without address stored as NULL' ((Val "SELECT COUNT(*) FROM users WHERE phone IN ('0000000864','0000000865') AND email IS NULL") -eq '2')
+    Add-Result $g 'resident CSV: no account without a profile' ((Val "SELECT COUNT(*) FROM users u LEFT JOIN residents r ON r.user_id=u.id WHERE u.phone LIKE '00000008%' AND r.id IS NULL") -eq '0')
+    $csv = @{ Field = 'file_csv'; Content = "name,phone,email`r`nA,0000000871,mcsv@example.test`r`nB,0000000872,MCSV@example.test`r`n" }
+    $null = Send-Http $admin '/managers/import/1' @{} $null $csv
+    Add-Result $g 'manager CSV: repeated address creates one account' ((Val "SELECT COUNT(*) FROM users WHERE phone IN ('0000000871','0000000872')") -eq '1')
+
+    # another transaction holds the address: the application passes its own check, then hits the index
+    foreach ($case in @(@{ n = 'manager'; path = '/managers/add'; form = @{ fullname = 'T'; phone = '0000000882'; email = 'race1@example.test' }; mail = 'race1@example.test'; holder = '0000000881' },
+                        @{ n = 'resident'; path = '/residents/add?building_id=1'; form = @{ fullname = 'T'; phone = '0000000884'; id_card = 'TEST00000884'; email = 'race2@example.test'; dob = '1990-01-01'; gender = 'Nam' }; mail = 'race2@example.test'; holder = '0000000883' })) {
+        $sql = "$Repo\.runtime\tmp\hold.sql"
+        [IO.File]::WriteAllText($sql, "BEGIN; INSERT INTO users (fullname,email,phone,password,role) VALUES ('Holder','$($case.mail)','$($case.holder)','!unset','resident'); SELECT SLEEP(5); COMMIT;")
+        $p = Start-Process cmd -ArgumentList "/c `"`"$MysqlBin\mysql.exe`" `"--defaults-file=$RootCnf`" apartment_test < `"$sql`" > NUL`"" -WindowStyle Hidden -PassThru
+        $held = $false
+        foreach ($i in 1..50) { if ((Val "SELECT COUNT(*) FROM information_schema.processlist WHERE state='User sleep'") -ne '0') { $held = $true; break }; Start-Sleep -Milliseconds 100 }
+        $r = Send-Http $admin $case.path $case.form
+        $p.WaitForExit()
+        Remove-Item -LiteralPath $sql
+        Add-Result $g "concurrent $($case.n) creation: handled, one account, nothing partial" ($held -and $r.Status -in 200, 302 -and $r.Body -notmatch 'Fatal error|SQLSTATE|temp-password' -and (Val "SELECT COUNT(*) FROM users WHERE email='$($case.mail)'") -eq '1' -and (Val "SELECT COUNT(*) FROM users WHERE phone='$($case.form.phone)'") -eq '0' -and (Val "SELECT COUNT(*) FROM residents WHERE phone='$($case.form.phone)'") -eq '0') "held=$held status $($r.Status)"
+    }
+    $pair = @((Login 'admin@example.test' $adminPass).Who, (Login 'admin@example.test' $adminPass).Who)
+    $ok = $true
+    foreach ($i in 1..5) {
+        $reqs = @(0, 1 | ForEach-Object { New-Request $pair[$_] '/managers/add' @{ fullname = 'T'; phone = "00000007$i$_"; email = "twin$i@example.test" } })
+        $tasks = @($reqs | ForEach-Object { $_.GetResponseAsync() })
+        foreach ($t in $tasks) { try { $res = $t.GetAwaiter().GetResult(); if ([int]$res.StatusCode -ne 200) { $ok = $false }; $res.Close() } catch { $ok = $false } }
+        if ((Val "SELECT COUNT(*) FROM users WHERE email='twin$i@example.test'") -ne '1') { $ok = $false }
+    }
+    Add-Result $g 'two simultaneous requests for one address (5 rounds): one account each, no error' $ok
+
+    # ------------------------------------------------------------ 007B: orphan accounts
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
+    Clear-Throttle
+    $g = 'orphan'
+    Sql "INSERT INTO users (id,fullname,email,phone,password,role) SELECT 70,'Orphan Person','orphan@example.test','0000000070',password,'resident' FROM users WHERE id=4"
+    $s = Login 'orphan@example.test' (Get-DemoPassword 'resident1')
+    $r = Send-Http $s.Who '/dashboard'
+    Add-Result $g 'orphan account sees the notice, no bill and no resident data' ($r.Status -eq 200 -and $r.Body -notmatch 'bill-card|displayTotal|Demo Resident' -and $r.Body -match 'users/profile') "status $($r.Status)"
+    Add-Result $g 'orphan account cannot reach resident records' ((Send-Http $s.Who '/residents/get_vehicles_json/1').Status -eq 403 -and (Send-Http $s.Who '/residents/detail/1').Status -eq 403)
+    Add-Result $g 'a resident with a profile still gets the dashboard' ((Send-Http (Login 'resident2@example.test' (Get-DemoPassword 'resident2')).Who '/dashboard').Body -match 'bill-card')
+    $admin = (Login 'admin@example.test' $adminPass).Who
+    $before = Val "SELECT CONCAT((SELECT COUNT(*) FROM users),'|',(SELECT COUNT(*) FROM residents))"
+    $null = Send-Http $admin '/residents/add?building_id=1' @{ fullname = 'T'; phone = '0000000070'; id_card = 'TEST00000070'; email = 'other@example.test'; dob = '1990-01-01'; gender = 'Nam' }
+    Add-Result $g 'no profile is attached to the orphan automatically' ((Val "SELECT CONCAT((SELECT COUNT(*) FROM users),'|',(SELECT COUNT(*) FROM residents))") -eq $before -and (Val 'SELECT role FROM users WHERE id=70') -eq 'resident')
+    $r = Send-Http $admin '/residents/add?building_id=1' @{ fullname = 'T New'; phone = '0000000073'; id_card = 'TEST00000073'; email = 'newperson@example.test'; dob = '1990-01-01'; gender = 'Nam' }
+    Add-Result $g 'creating other accounts still works' ((Get-Issued $r.Body).Count -eq 1)
+    $out = (& php "$PSScriptRoot\check-orphan-accounts.php") -join "`n"
+    Add-Result $g 'CLI report lists the orphan by id only' ($LASTEXITCODE -eq 0 -and $out -match 'without a resident profile: 1' -and $out -match 'user 70:' -and $out -notmatch 'Orphan Person|orphan@|0000000070|argon')
+    $sum = (Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';'
+    $null = & php "$PSScriptRoot\check-orphan-accounts.php"
+    Add-Result $g 'CLI report is read only' (((Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';') -eq $sum)
+
+    # ------------------------------------------------------------ 007B: onboarding from end to end
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
+    Clear-Throttle
+    $g = 'onboarding'
+    $mgr = (Login 'manager.a@example.test' (Get-DemoPassword 'manager_a')).Who
+    $r = Send-Http $mgr '/residents/add?building_id=1' @{ fullname = 'Onboard Person'; phone = '0000000891'; id_card = 'TEST00000891'; email = 'onboard@example.test'; dob = '1990-01-01'; gender = 'Nam' }
+    Add-Result $g '1. manager creates a resident in the assigned building' ($r.Status -eq 302 -and (Val "SELECT COUNT(*) FROM residents r JOIN resident_building b ON b.resident_id=r.id WHERE r.phone='0000000891' AND b.building_id=1") -eq '1')
+    Add-Result $g '2. the account waits for credentials' ((Get-Account 'onboard@example.test') -eq 'unset|1|1|-|1' -and -not (Login 'onboard@example.test' 'anything at all').Ok)
+    $rid = Val "SELECT id FROM residents WHERE phone='0000000891'"
+    $hash = Val "SELECT password FROM users WHERE email='onboard@example.test'"
+    Add-Result $g 'a manager cannot issue the password' ((Send-Http $mgr "/residents/reset_account/$rid" @{}).Status -eq 403 -and (Val "SELECT password FROM users WHERE email='onboard@example.test'") -eq $hash)
+    $admin = (Login 'admin@example.test' $adminPass).Who
+    $first = Send-Http $admin "/residents/reset_account/$rid" @{}
+    $t1 = (Get-Issued $first.Body)['onboard@example.test']
+    Add-Result $g '3. admin issues a temporary password (no-store, no redirect)' ($t1.Length -eq 20 -and $first.Cache -match 'no-store' -and -not $first.Location)
+    $t2 = (Get-Issued (Send-Http $admin "/residents/reset_account/$rid" @{}).Body)['onboard@example.test']
+    Add-Result $g 'issuing again invalidates the earlier temporary password' ($t2.Length -eq 20 -and $t2 -ne $t1 -and -not (Login 'onboard@example.test' $t1).Ok)
+    Clear-Throttle
+    $s = Login 'onboard@example.test' $t2
+    Add-Result $g '4 + 5. resident logs in and must change the password' ($s.To -eq '/users/change_password' -and (Send-Http $s.Who '/dashboard').Location -eq "$Base/users/change_password")
+    $null = Send-Http $s.Who '/users/change_password' @{ current_password = $t2; new_password = $NewPass; confirm_password = $NewPass }
+    $dash = Send-Http $s.Who '/dashboard'
+    Add-Result $g '6. resident uses the dashboard and the own profile' ($dash.Status -eq 200 -and $dash.Body -match 'bill-card' -and (Send-Http $s.Who '/users/profile').Body -match 'onboard@example.test')
+    Add-Result $g 'the used temporary password no longer works' (-not (Login 'onboard@example.test' $t2).Ok)
+    $s.Who.Token = Get-Token (Send-Http $s.Who '/users/profile').Body
+    $out = Send-Http $s.Who '/users/logout' @{}
+    Add-Result $g '7. resident logs out' ($out.Status -eq 302 -and -not (Test-LoggedIn $s.Who))
+    $pages = foreach ($p in '/residents?building_id=1', "/residents/edit/$rid", '/residents/detail/1', '/residents/assign/3') { (Send-Http $admin $p).Body; (Send-Http $mgr $p).Body }
+    Add-Result $g 'no credential in ordinary lists and forms' (-not ($pages -match "temp-password|\`$argon2|$([regex]::Escape($t1))|$([regex]::Escape($t2))"))
+    $logs = (Get-Content "$Repo\.runtime\logs\php-error.log", "$Repo\.runtime\logs\apache-access.log", "$Repo\.runtime\logs\apache-error.log" -Raw -ErrorAction SilentlyContinue) -join ''
+    Add-Result $g 'no temporary or chosen password in URLs or logs' (-not (@($t1, $t2, $NewPass) | Where-Object { $logs.Contains($_.Substring(0, 15)) }))
+    $mid = Val 'SELECT id FROM users WHERE id=3'
+    $null = Send-Http $admin '/managers/assign/1' @{ assign_id = $mid }
+    Add-Result $g 'admin assigns an existing manager explicitly' ((Val "SELECT COUNT(*) FROM building_managers WHERE manager_id=$mid AND building_id=1") -eq '1')
+
+    # ------------------------------------------------------------ 007B: CSRF rejection (403) in other modules
+    & "$PSScriptRoot\seed-db.ps1" | Out-Null
+    Clear-Throttle
+    $g = 'csrf modules'
+    $admin = (Login 'admin@example.test' $adminPass).Who
+    $good = $admin.Token
+    $admin.Token = 'd' * 64
+    foreach ($c in @(@('/managers/add', @{ fullname = 'X'; phone = '0000000899'; email = 'x@example.test' }), @('/managers/assign/1', @{ remove_id = '2' }),
+                     @('/managers/update/2', @{ fullname = 'X'; phone = '0000000002'; email = 'manager.a@example.test' }), @('/managers/reset_password/2', @{}),
+                     @('/residents/reset_account/1', @{}), @('/residents/link_building', @{ resident_id = '1'; building_id = '2' }),
+                     @('/buildings/add', @{ name = 'X'; address = 'x'; total_floors = '1'; total_basements = '1'; room_prefix = 'X' }),
+                     @('/buildings/edit/1', @{ name = 'X'; prefix = 'X'; address = 'x'; total_floors = '1'; total_basements = '1' }),
+                     @('/apartments/edit/1', @{ status = 'debt'; room_type = 'x'; area = '1'; rent_price = '1' }),
+                     @('/apartments/add_bulk', @{ building_id = '1'; start_floor = '1'; end_floor = '1'; rooms_per_floor = '2'; room_type = 'x'; area = '1' }))) {
+        $sum = (Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';'
+        $r = Send-Http $admin $c[0] $c[1]
+        Add-Result $g "wrong token: 403 and nothing written, $($c[0])" ($r.Status -eq 403 -and ((Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';') -eq $sum) "status $($r.Status)"
+    }
+    $admin.Token = $good
+
+    # ------------------------------------------------------------ 007B: the seed guard really stops
+    $g = 'migration'
+    $sum = (Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';'
+    $stopped = $false
+    try { Invoke-TestSqlFile "$Repo\database\seed_demo.sql" 'apartment_test' 2>$null | Out-Null } catch { $stopped = $true }
+    Add-Result $g 'seed without hashes stops at its guard and deletes nothing' ($stopped -and ((Invoke-TestSql "CHECKSUM TABLE $(Get-DataTables)" 'apartment_test') -join ';') -eq $sum)
 }
 finally {
     if ($madeScratch) { Invoke-TestSql "DROP DATABASE $scratch" }

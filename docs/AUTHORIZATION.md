@@ -167,7 +167,7 @@ Kết quả ngày 2026-12-24 (sau phần xác thực):
 |---|---|
 | `test-authorization.ps1` | 412/412 (398 ca cũ và 14 ca cho ba route mới) |
 | `test-authorization-positive.ps1` | 81/81 |
-| `test-internal-access.ps1` | 113/113 |
+| `test-internal-access.ps1` | 115/115 |
 | `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
 ## 8. Quyết định đã phê duyệt (Lead Agent, PROMPT 006B)

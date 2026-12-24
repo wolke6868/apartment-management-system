@@ -127,6 +127,11 @@ class ResidentsControllers extends Controller {
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
+        if ($email !== '' && !Email::isValid($email)) {
+            flash('msg_flash', 'Email không hợp lệ', 'error');
+            $this->redirectBack($context, $building_id, $apartment_id);
+        }
+
         // Manager không được kéo cư dân của tòa khác về phạm vi của mình (kiểm tra trước khi ghi)
         $known = $this->residentModel->findResidentByPhone($phone);
         Auth::allow(!$known || Auth::residentInScope($known->id));
@@ -160,7 +165,7 @@ class ResidentsControllers extends Controller {
             ], $building_id, $context == 'assign' ? $apartment_id : null);
         } catch (PDOException $e) {
             error_log('Resident not created, SQLSTATE ' . $e->getCode());
-            flash('msg_flash', 'Lỗi: không tạo được cư dân (CCCD bị trùng hoặc dữ liệu không hợp lệ).', 'error');
+            flash('msg_flash', 'Lỗi: không tạo được cư dân (CCCD, SĐT hoặc email bị trùng, hoặc dữ liệu không hợp lệ).', 'error');
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
@@ -216,12 +221,20 @@ class ResidentsControllers extends Controller {
             flash('msg_flash', 'Hồ sơ không gắn với tài khoản cư dân: cần xác minh thủ công.', 'error');
             $this->redirect($back);
         }
-        $email = $user->email !== '' ? $user->email : trim((string)$resident->email);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $this->userModel->identifierTaken(null, $email, $user->id)) {
+        $email = $user->email ?: Email::normalize($resident->email);
+        if (!Email::isValid($email) || $this->userModel->identifierTaken(null, $email, $user->id)) {
             flash('msg_flash', 'Lỗi: tài khoản cần một email đăng nhập hợp lệ và không trùng.', 'error');
             $this->redirect($back);
         }
-        if ($user->email === '') $this->userModel->setEmail($user->id, $email);
+        if (!$user->email) {
+            try {
+                $this->userModel->setEmail($user->id, $email);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', 'Lỗi: email đã thuộc tài khoản khác.', 'error');
+                $this->redirect($back);
+            }
+        }
         $password = $this->userModel->issueTemporaryPassword($user->id);
         $this->showCredentials([['fullname' => $user->fullname, 'email' => $email, 'password' => $password]], URLROOT . $back);
     }
@@ -339,6 +352,11 @@ class ResidentsControllers extends Controller {
                     if ($this->userModel->identifierTaken($raw_phone, $email) || $this->residentModel->identifierTaken(null, $email)) {
                         error_log('Identity conflict in resident import: a row was skipped, user ' . Auth::user()->id);
                         $countSkipped++;
+                        continue;
+                    }
+
+                    if ($email !== '' && !Email::isValid($email)) {
+                        $countFailed++;
                         continue;
                     }
 
@@ -553,9 +571,10 @@ class ResidentsControllers extends Controller {
             // Đổi SĐT/email sang của người khác: từ chối
             $newPhone = $dataRes['phone'] !== $resident->phone ? $dataRes['phone'] : null;
             $newEmail = $dataRes['email'] !== (string)$resident->email ? $dataRes['email'] : '';
-            if ($this->userModel->identifierTaken($newPhone, $newEmail, (int)$resident->user_id)
+            if (($newEmail !== '' && !Email::isValid($newEmail))
+                    || $this->userModel->identifierTaken($newPhone, $newEmail, (int)$resident->user_id)
                     || $this->residentModel->identifierTaken($newPhone, $newEmail, $id)) {
-                flash('msg_flash', 'Lỗi: SĐT hoặc email đã thuộc tài khoản/hồ sơ khác.', 'error');
+                flash('msg_flash', 'Lỗi: email không hợp lệ, hoặc SĐT/email đã thuộc tài khoản/hồ sơ khác.', 'error');
                 $this->redirect('/residents/edit/' . $id);
             }
             $this->residentModel->updateResident($dataRes);

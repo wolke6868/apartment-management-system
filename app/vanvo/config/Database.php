@@ -49,6 +49,11 @@ class Database {
         }
     }
 
+    /** A UNIQUE index refused the row (e.g. a concurrent request created the same e-mail first). */
+    public static function isDuplicate(PDOException $e) {
+        return ($e->errorInfo[1] ?? null) === 1062;
+    }
+
     public function query($sql) {
         $this->stmt = $this->dbh->prepare($sql);
     }

@@ -125,7 +125,7 @@ public function getAllManagers() {
         $this->db->query($sql);
         $this->db->bind(':id', $id);
         $this->db->bind(':name', $fullname);
-        $this->db->bind(':email', $email);
+        $this->db->bind(':email', Email::normalize($email));
         $this->db->bind(':phone', $phone);
         if($avatar) $this->db->bind(':avatar', $avatar);
         

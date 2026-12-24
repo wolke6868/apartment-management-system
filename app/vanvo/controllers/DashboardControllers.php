@@ -67,7 +67,13 @@ class DashboardControllers extends Controller {
     // 4. DASHBOARD CHO CƯ DÂN (RESIDENT)
     private function residentDashboard() {
         // Lấy ID cư dân
-        $userId = $_SESSION['user_id'];
+        $userId = Auth::requireLogin()->id;
+
+        // Tài khoản không có hồ sơ cư dân (mồ côi): không hiển thị dữ liệu cư dân nào
+        if (!$this->model('Resident')->hasProfile($userId)) {
+            $this->view('dashboard/resident_unlinked');
+            return;
+        }
 
         // --- KHỞI TẠO MODEL (Mở comment khi bạn đã có Model thực tế) ---
         // $residentModel = $this->model('Resident');

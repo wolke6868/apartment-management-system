@@ -16,12 +16,12 @@ $tmp = "$Repo\.runtime\tmp\create-user.sql"
 CREATE USER IF NOT EXISTS '$user'@'127.0.0.1' IDENTIFIED BY '$pass';
 GRANT SELECT, INSERT, UPDATE, DELETE ON apartment_test.* TO '$user'@'127.0.0.1';
 "@)
-try { Invoke-TestSql ("source " + ($tmp -replace '\\', '/')) | Out-Null }
+try { Invoke-TestSqlFile $tmp | Out-Null }
 finally { Remove-Item -LiteralPath $tmp -Force }
 
 $count = [int](Invoke-TestSql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='apartment_test'")
 if ($count -eq 0) {
-    Invoke-TestSql ("source " + ("$Repo\database\schema.sql" -replace '\\', '/')) 'apartment_test' | Out-Null
+    Invoke-TestSqlFile "$Repo\database\schema.sql" 'apartment_test' | Out-Null
     Write-Output 'Schema imported.'
 } else {
     Write-Output "Database already has $count tables; schema import skipped."

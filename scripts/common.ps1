@@ -44,6 +44,14 @@ function Get-DataTables {
     (Invoke-TestSql "SELECT table_name FROM information_schema.tables WHERE table_schema='apartment_test' AND table_name <> 'login_throttle' ORDER BY 1") -join ','
 }
 
+# Runs a SQL file as the TEST root account. Fed through stdin: the client stops at the first error and
+# exits non-zero (with its 'source' command it would carry on and report success).
+function Invoke-TestSqlFile([string]$Path, [string]$Database = '') {
+    $out = cmd /c "`"$MysqlBin\mysql.exe`" `"--defaults-file=$RootCnf`" --default-character-set=utf8mb4 -N -B $Database < `"$Path`""
+    if ($LASTEXITCODE -ne 0) { throw "SQL file failed (exit $LASTEXITCODE): $(Split-Path -Leaf $Path)" }
+    return $out
+}
+
 # Throws unless the server answering on 3307 really is the test instance.
 function Assert-TestServer {
     $row = Invoke-TestSql 'SELECT @@port, @@datadir'

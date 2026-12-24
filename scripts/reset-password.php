@@ -9,6 +9,7 @@ $app = __DIR__ . '/../app/vanvo';
 require $app . '/config/config.php';
 require $app . '/config/Database.php';
 require $app . '/helpers/PasswordHelper.php';
+require $app . '/helpers/Email.php';
 require $app . '/models/UserModels.php';
 
 $email = $argv[1] ?? '';
