@@ -31,7 +31,7 @@ Tải và kiểm tra ngày 2026-12-24.
 
 ## 3. Lỗ hổng đã biết
 
-Tra cứu advisory của npm (`/-/npm/v1/security/advisories/bulk`) ngày 2026-12-24: không có advisory cho các phiên bản trong bảng. SweetAlert2 11.4.9–11.22.3 bị ghi nhận có chức năng ẩn ([GHSA-qq6h-5g6j-q3cm](https://github.com/advisories/GHSA-qq6h-5g6j-q3cm), [GHSA-mrr8-v49w-3333](https://github.com/advisories/GHSA-mrr8-v49w-3333)); **không hạ xuống dải này**. Kết quả chỉ đúng tại thời điểm tra; cần tra lại trước mỗi lần phát hành.
+Tra cứu advisory của npm (`/-/npm/v1/security/advisories/bulk`) ngày 2026-12-24 và tra lại ngày 2026-12-25: không có advisory cho các phiên bản trong bảng. SweetAlert2 11.4.9–11.22.3 bị ghi nhận có chức năng ẩn ([GHSA-qq6h-5g6j-q3cm](https://github.com/advisories/GHSA-qq6h-5g6j-q3cm), [GHSA-mrr8-v49w-3333](https://github.com/advisories/GHSA-mrr8-v49w-3333)); **không hạ xuống dải này**. Kết quả chỉ đúng tại thời điểm tra; cần tra lại trước mỗi lần phát hành.
 
 ## 4. Dịch vụ ngoài còn lại
 
@@ -45,7 +45,7 @@ Ngoài API này, ứng dụng không tải gì từ host khác.
 
 ## 5. Ảnh
 
-`public/images/building_placeholder.png` và `public/images/avatars/default_user.png` là ảnh giữ chỗ của dự án. `public/images/default_user.png` (nguồn và giấy phép chưa rõ) không được commit và không được view nào dùng.
+`public/images/building_placeholder.png` và `public/images/avatars/default_user.png` là ảnh giữ chỗ do dự án tự vẽ bằng code (hình khối đơn giản), không lấy từ nguồn ngoài: `default_user.png` vẽ bằng GDI+ ngày 2026-12-22, `building_placeholder.png` vẽ bằng PHP GD ngày 2026-12-24 (thay cho ảnh từ dịch vụ ngoài). `public/images/default_user.png` (nguồn và giấy phép chưa rõ) không được commit và không được view nào dùng.
 
 ## 6. SHA-256
 

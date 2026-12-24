@@ -2,6 +2,8 @@
 
 Tài liệu ghi lại một đợt rà soát nội bộ, trên môi trường thử nghiệm local với dữ liệu giả. **Nó không chứng minh ứng dụng an toàn** và không thay cho kiểm thử độc lập. Ứng dụng **chưa sẵn sàng cho production**.
 
+> Đây là bản ghi tại ngày 2026-12-24. Sau đó: dashboard cư dân không còn ghi cứng ([RESIDENT_PORTAL.md](RESIDENT_PORTAL.md)), và migration 002 buộc mọi tài khoản còn hash MD5 cấp lại mật khẩu. Số liệu test trong tài liệu này là số liệu lịch sử.
+
 ## 1. Phạm vi và phương pháp
 
 - Mã ứng dụng trong `app/`, script, cấu hình mẫu, schema, seed và lịch sử Git.

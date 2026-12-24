@@ -157,5 +157,5 @@ tên nhiều căn; gán chủ sở hữu cho hóa đơn cũ trên giao diện. `
 
 ## 8. Kiểm thử
 
-`scripts/test-billing.ps1` (155 kiểm tra) và `scripts/test-business-logic.ps1` (63 kiểm tra), chỉ trên database
+`scripts/test-billing.ps1` (155 kiểm tra) và `scripts/test-business-logic.ps1` (66 kiểm tra), chỉ trên database
 `apartment_test`; số tiền kỳ vọng được tính tay từ dữ liệu demo.
