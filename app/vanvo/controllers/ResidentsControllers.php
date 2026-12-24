@@ -661,11 +661,21 @@ class ResidentsControllers extends Controller {
 
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             // Trả phòng và xóa hồ sơ cùng lúc. Hóa đơn cũ và tài khoản đăng nhập được giữ lại.
-            Database::transaction(function () use ($resident_id) {
-                $this->apartmentModel->removeResidentFromApartment($resident_id);
-                $this->residentModel->deleteResident($resident_id);
-            });
-            flash('msg_flash', 'Đã xóa cư dân.', 'success');
+            // Hồ sơ đã đứng tên hóa đơn phát hành thì không xóa được: chủ sở hữu hóa đơn phải còn.
+            $deleted = false;
+            if (!$this->model('Bill')->countByResident($resident_id)) {
+                try {
+                    Database::transaction(function () use ($resident_id) {
+                        $this->apartmentModel->removeResidentFromApartment($resident_id);
+                        $this->residentModel->deleteResident($resident_id);
+                    });
+                    $deleted = true;
+                } catch (PDOException $e) {
+                    error_log('Resident not deleted, SQLSTATE ' . $e->getCode());
+                }
+            }
+            if ($deleted) flash('msg_flash', 'Đã xóa cư dân.', 'success');
+            else flash('msg_flash', 'Không thể xóa cư dân đã đứng tên hóa đơn: lịch sử thu phí phải được giữ lại. Có thể gỡ cư dân khỏi phòng.', 'error');
         }
         if ($building = Auth::id($_POST['return_building'] ?? null)) header('location: ' . URLROOT . '/residents?building_id=' . $building);
         elseif ($room = Auth::id($_POST['return_room'] ?? null)) header('location: ' . URLROOT . '/residents/assign_manager/' . $room);

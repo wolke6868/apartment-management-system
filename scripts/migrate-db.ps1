@@ -12,7 +12,12 @@ $pending = Get-ChildItem "$Repo\database\migrations\*.sql" | Sort-Object Name | 
 if (-not $pending) { Write-Output 'No pending migration.'; return }
 
 # Existing bill values must survive every migration.
-function Get-BillsDigest { Invoke-TestSql "SET SESSION group_concat_max_len=1000000; SELECT CONCAT(COUNT(*),':',MD5(IFNULL(GROUP_CONCAT(CONCAT_WS('|',id,room_id,month,total_money,status,IFNULL(paid_at,''),created_at) ORDER BY id SEPARATOR ';'),''))) FROM bills" $db }
+function Get-BillsDigest {
+    $cols = "id,room_id,month,total_money,status,IFNULL(paid_at,''),created_at"
+    if (Invoke-TestSql "SHOW COLUMNS FROM bills LIKE 'issued_at'" $db) { $cols += ",IFNULL(issued_at,''),IFNULL(calculation_snapshot,'')" }
+    Invoke-TestSql "SET SESSION group_concat_max_len=10000000; SELECT CONCAT(COUNT(*),':',MD5(IFNULL(GROUP_CONCAT(CONCAT_WS('|',$cols) ORDER BY id SEPARATOR ';'),''))) FROM bills" $db
+}
+# Digest of the values that existed before a migration: taken with the same column list afterwards.
 
 foreach ($m in $pending) {
     if ($m.BaseName -eq '003_unique_user_email') {
@@ -21,6 +26,13 @@ foreach ($m in $pending) {
         $odd = [string](Invoke-TestSql "SELECT IFNULL(GROUP_CONCAT(id ORDER BY id),'') FROM users WHERE email <> '' AND (LENGTH(email)<>CHAR_LENGTH(email) OR email REGEXP '[[:space:][:cntrl:]]')" $db)
         if ($dup.Count -or ($odd -and $odd -ne 'NULL')) {
             throw "Stopped before $($m.BaseName). Accounts sharing an e-mail: $($dup -join ' / '). Accounts with an unusable e-mail: $odd. Resolve manually; nothing was deleted or merged."
+        }
+    }
+    if ($m.BaseName -eq '005_bill_ownership') {
+        # a bill of a missing apartment would block the foreign key: report it, change nothing
+        $orphan = [string](Invoke-TestSql "SELECT IFNULL(GROUP_CONCAT(b.id ORDER BY b.id),'') FROM bills b LEFT JOIN apartments a ON a.id=b.room_id WHERE a.id IS NULL" $db)
+        if ($orphan -and $orphan -ne 'NULL') {
+            throw "Stopped before $($m.BaseName). Bills of a missing apartment (bill ids): $orphan. Resolve with the Lead; nothing was changed or deleted."
         }
     }
     $before = Get-UsersDigest

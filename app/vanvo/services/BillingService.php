@@ -278,10 +278,15 @@ class BillingService {
             $snapshot = ['v' => 1, 'period' => $period, 'items' => $quote['items'], 'total' => $quote['total'],
                 'water' => ['opening' => $quote['meter']['opening'], 'closing' => $quote['meter']['closing'],
                             'lines' => $quote['water_lines']]];
-            $this->run('INSERT INTO bills (room_id, month, total_money, issued_at, calculation_snapshot, status)
-                        VALUES (:room, :month, :total, :issued, :snapshot, 0)',
+            // The owner is who the database ties to the room now; it never follows a later move.
+            $account = $this->one("SELECT id FROM users WHERE id = :id AND role = 'resident'",
+                [':id' => (int)$quote['resident']->user_id]);
+            $this->run('INSERT INTO bills (room_id, month, total_money, issued_at, calculation_snapshot,
+                                           billed_resident_id, billed_user_id, status)
+                        VALUES (:room, :month, :total, :issued, :snapshot, :resident, :user, 0)',
                 [':room' => $apartmentId, ':month' => $period, ':total' => $quote['total'], ':issued' => date('Y-m-d H:i:s'),
-                 ':snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+                 ':snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                 ':resident' => (int)$quote['resident']->id, ':user' => $account ? (int)$account->id : null]);
             return 'ok';
         });
     }
