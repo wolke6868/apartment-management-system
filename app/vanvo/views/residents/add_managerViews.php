@@ -215,7 +215,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
 
                 <div class="alert-box">
                     <i class="fas fa-info-circle"></i>
-                    <span>Lưu ý: Mật khẩu ban đầu của tài khoản mới do quản trị hệ thống cấu hình.</span>
+                    <span>Lưu ý: tài khoản mới chưa đăng nhập được cho đến khi Admin cấp mật khẩu.</span>
                 </div>
 
                 <div class="btn-group">

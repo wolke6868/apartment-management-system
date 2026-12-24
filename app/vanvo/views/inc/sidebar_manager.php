@@ -74,7 +74,10 @@
 
     </div>
 
-    <a href="<?php echo URLROOT; ?>/users/logout" class="menu-btn logout-btn">
-        <i class="fas fa-sign-out-alt"></i> Đăng xuất
-    </a>
+    <form action="<?php echo URLROOT; ?>/users/logout" method="post" style="margin-top:auto; width:100%;">
+        <?php Csrf::field(); ?>
+        <button type="submit" class="menu-btn logout-btn" style="width:100%; border:none; cursor:pointer;">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </button>
+    </form>
 </div>

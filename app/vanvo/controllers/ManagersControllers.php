@@ -4,6 +4,7 @@ class ManagersControllers extends Controller {
         Auth::requireRole(Auth::ADMIN);
         $this->managerModel = $this->model('Manager');
         $this->buildingModel = $this->model('Building');
+        $this->userModel = $this->model('User');
     }
 
     // 1. TRANG QUẢN LÝ NHÂN SỰ CHUNG (Global)
@@ -42,26 +43,14 @@ class ManagersControllers extends Controller {
                 $fullname = trim($_POST['fullname']);
                 $phone = trim($_POST['phone']);
                 $email = trim($_POST['email']);
-                
-                // Validate nhanh (Bạn có thể thêm validate kỹ hơn như bài trước)
-                if(empty($fullname) || empty($phone) || empty($email)) {
-                    flash('msg_flash', 'Vui lòng điền đầy đủ thông tin!', 'error');
-                } elseif($this->managerModel->findUserByPhone($phone)) {
-                     // Nếu SĐT đã tồn tại -> Gán luôn user đó
-                     $existUser = $this->managerModel->findUserByPhone($phone);
-                     if ($existUser->role === Auth::MANAGER) {
-                         $this->managerModel->assignManagerToBuilding($existUser->id, $building_id);
-                         flash('msg_flash', 'Tài khoản đã tồn tại. Đã tự động gán vào tòa nhà!');
-                     } else {
-                         flash('msg_flash', 'SĐT thuộc tài khoản không phải Manager, không thể gán.', 'error');
-                     }
+                $error = $this->newAccountError($fullname, $phone, $email);
+
+                if ($error !== null) {
+                    // Không tự động gán tài khoản sẵn có chỉ vì trùng SĐT/email
+                    flash('msg_flash', $error, 'error');
                 } else {
-                    // Tạo mới
-                    $newId = $this->managerModel->createManager($fullname, $email, $phone, DEFAULT_MANAGER_PASSWORD);
-                    if($newId) {
-                        $this->managerModel->assignManagerToBuilding($newId, $building_id);
-                        flash('msg_flash', 'Đã tạo và thêm Manager mới thành công!');
-                    }
+                    $account = $this->createManagerAccount($fullname, $email, $phone, $building_id);
+                    $this->showCredentials([$account], URLROOT . '/managers/assign/' . $building_id);
                 }
             }
             
@@ -96,6 +85,7 @@ class ManagersControllers extends Controller {
                 $count_success = 0;
                 $count_exist = 0;
                 $count_error = 0;
+                $issued = [];
                 
                 while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
                     $row++; if ($row == 1) continue; 
@@ -126,45 +116,27 @@ class ManagersControllers extends Controller {
 
                     if (empty($fullname)) continue;
 
-                    $existingUser = $this->managerModel->findUserByPhone($phone);
-                    
-                    if ($existingUser) {
-                        if ($building_id && $existingUser->role === Auth::MANAGER) {
-                            $this->managerModel->assignManagerToBuilding($existingUser->id, $building_id);
-                        }
-                        $count_exist++;
+                    if ($this->managerModel->findUserByPhone($phone)) {
+                        $count_exist++; // không tự động gán; dùng nút Thêm trong danh sách
+                    } elseif ($this->newAccountError($fullname, $phone, $email) !== null) {
+                        $count_error++;
                     } else {
-                        $newId = $this->managerModel->createManager($fullname, $email, $phone, DEFAULT_MANAGER_PASSWORD);
-                        if ($newId && $building_id) {
-                            $this->managerModel->assignManagerToBuilding($newId, $building_id);
-                        }
-                        if($newId) $count_success++;
+                        $issued[] = $this->createManagerAccount($fullname, $email, $phone, $building_id);
+                        $count_success++;
                     }
                 }
                
                 
                 fclose($handle);
                 
-                // === LOGIC THÔNG BÁO THÔNG MINH ===
-                
-                if ($count_error > 0) {
-                    // TRƯỜNG HỢP 1: Có dòng bị lỗi SĐT -> Ưu tiên báo lỗi
-                    flash('msg_flash', "Có $count_error dòng lỗi SĐT (đã bỏ qua).", 'warning');
+                $note = '';
+                if ($count_error > 0) $note .= "Có $count_error dòng lỗi (SĐT/email không hợp lệ hoặc đã dùng), đã bỏ qua. ";
+                if ($count_exist > 0) $note .= "$count_exist SĐT đã có tài khoản: không tạo và không tự gán. ";
+
+                if ($issued) {
+                    $this->showCredentials($issued, URLROOT . ($building_id ? '/managers/assign/' . $building_id : '/managers'), $note);
                 }
-                elseif ($count_success == 0 && $count_exist > 0) {
-                    // TRƯỜNG HỢP 2: File hợp lệ nhưng TOÀN BỘ đã tồn tại (Không thêm mới ai)
-                    // Dùng type 'info' để hiện icon chữ (i) màu xanh dương
-                    flash('msg_flash', 'Tất cả nhân sự trong file đều đã có trên hệ thống.', 'info');
-                }
-                elseif ($count_success > 0) {
-                    // TRƯỜNG HỢP 3: Có thêm mới ít nhất 1 người -> Thành công
-                    // Để trống nội dung '' có dấu cách để chỉ hiện tiêu đề Success
-                    flash('msg_flash', ' ', 'success');
-                }
-                else {
-                    // TRƯỜNG HỢP 4: File rỗng hoặc không có dữ liệu nào
-                    flash('msg_flash', 'Không có dữ liệu nào được xử lý.', 'warning');
-                }
+                flash('msg_flash', $note ?: 'Không có dữ liệu nào được xử lý.', 'warning');
 
             } else {
                 flash('msg_flash', 'Lỗi file CSV', 'error');
@@ -189,17 +161,12 @@ class ManagersControllers extends Controller {
                 'email' => trim($_POST['email'])
             ];
             
-            // Validate nhanh
-            if(empty($data['fullname']) || empty($data['phone'])) {
-                flash('msg_flash', 'Vui lòng nhập đủ thông tin', 'error');
-            } elseif ($this->managerModel->findUserByPhone($data['phone'])) {
-                flash('msg_flash', 'Số điện thoại này đã tồn tại!', 'error');
+            $error = $this->newAccountError($data['fullname'], $data['phone'], $data['email']);
+            if ($error !== null) {
+                flash('msg_flash', $error, 'error');
             } else {
-                if($this->managerModel->createManager($data['fullname'], $data['email'], $data['phone'], DEFAULT_MANAGER_PASSWORD)) {
-                    flash('msg_flash', 'Thêm Manager mới thành công!', 'success');
-                    header('location: ' . URLROOT . '/managers');
-                    exit;
-                }
+                $account = $this->createManagerAccount($data['fullname'], $data['email'], $data['phone'], null);
+                $this->showCredentials([$account], URLROOT . '/managers');
             }
         }
         $this->view('managers/add');
@@ -226,13 +193,21 @@ class ManagersControllers extends Controller {
 
     // 6. XỬ LÝ CẬP NHẬT (Update Info + Phân công)
     public function update($id) {
-        $id = (int)$this->requireManagerTarget($id)->id;
+        $manager = $this->requireManagerTarget($id);
+        $id = (int)$manager->id;
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
             
             $fullname = trim($_POST['fullname']);
             $phone = trim($_POST['phone']);
             $email = trim($_POST['email']);
+
+            $emailChanged = $email !== $manager->email;
+            if (($emailChanged && !filter_var($email, FILTER_VALIDATE_EMAIL))
+                    || $this->userModel->identifierTaken($phone !== $manager->phone ? $phone : null, $emailChanged ? $email : '', $id)) {
+                flash('msg_flash', 'Lỗi: email không hợp lệ, hoặc SĐT/email đã thuộc tài khoản khác.', 'error');
+                $this->redirect('/managers/edit/' . $id);
+            }
             
             // Xử lý Upload Avatar
             $avatar = null;
@@ -251,6 +226,7 @@ class ManagersControllers extends Controller {
 
             // 1. Cập nhật thông tin cá nhân
             $this->managerModel->updateManager($id, $fullname, $email, $phone, $avatar);
+            if ($emailChanged) $this->userModel->revokeSessions($id); // đổi tên đăng nhập -> đăng nhập lại
 
             // 2. Cập nhật phân công (Lấy danh sách checkbox)
             $selected_buildings = isset($_POST['buildings']) ? $_POST['buildings'] : [];
@@ -259,6 +235,37 @@ class ManagersControllers extends Controller {
             flash('msg_flash', 'Cập nhật thông tin và phân công thành công!', 'success');
             header('location: ' . URLROOT . '/managers/edit/' . $id);
         }
+    }
+
+    /** Admin gives a manager a new temporary password; the old one and all sessions stop working. */
+    public function reset_password($id) {
+        $manager = $this->requireManagerTarget($id);
+        $this->requirePost();
+        Csrf::validate();
+        $back = '/managers/edit/' . (int)$manager->id;
+        if ($manager->email === '' || $this->userModel->identifierTaken(null, $manager->email, $manager->id)) {
+            flash('msg_flash', 'Lỗi: tài khoản cần một email đăng nhập riêng trước khi cấp mật khẩu.', 'error');
+            $this->redirect($back);
+        }
+        $password = $this->userModel->issueTemporaryPassword($manager->id);
+        $this->showCredentials([['fullname' => $manager->fullname, 'email' => $manager->email, 'password' => $password]], URLROOT . $back);
+    }
+
+    private function newAccountError($fullname, $phone, $email) {
+        if ($fullname === '' || $phone === '' || $email === '') return 'Vui lòng điền đầy đủ thông tin!';
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Email không hợp lệ.';
+        if ($this->userModel->identifierTaken($phone, $email)) {
+            return 'Số điện thoại hoặc email đã thuộc một tài khoản. Nếu là Manager có sẵn, hãy gán từ danh sách.';
+        }
+        return null;
+    }
+
+    private function createManagerAccount($fullname, $email, $phone, $building_id) {
+        return Database::transaction(function () use ($fullname, $email, $phone, $building_id) {
+            $account = $this->userModel->createAccount($fullname, $email, $phone, Auth::MANAGER, true);
+            if ($building_id) $this->managerModel->assignManagerToBuilding($account['id'], $building_id);
+            return $account;
+        });
     }
     
     // 7. XÓA MANAGER (Global)

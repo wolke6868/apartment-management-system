@@ -1,4 +1,4 @@
--- Baseline schema of the Apartment system (structure only, no data).
+-- Current schema of the Apartment system (structure only; includes migration 001).
 -- Source: old phpMyAdmin dump. NOT yet compared with the live database on port 3306.
 -- Import only into apartment_test (scripts/setup-db.ps1).
 
@@ -174,8 +174,13 @@ CREATE TABLE `users` (
   `fullname` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,
   `phone` varchar(20) NOT NULL,
-  `password` varchar(32) NOT NULL,
-  `salt` varchar(50) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `salt` varchar(50) NOT NULL DEFAULT '',
+  `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
+  `reset_required` tinyint(1) NOT NULL DEFAULT 0,
+  `temp_password_expires_at` datetime DEFAULT NULL,
+  `password_changed_at` datetime DEFAULT NULL,
+  `auth_version` int(10) unsigned NOT NULL DEFAULT 1,
   `role` enum('admin','manager','resident') DEFAULT 'resident',
   `avatar` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -224,6 +229,31 @@ CREATE TABLE `vehicles` (
   `brand` varchar(50) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Table structure for table `login_throttle`
+
+CREATE TABLE `login_throttle` (
+  `throttle_key` char(64) NOT NULL COMMENT 'sha256 of scope and value',
+  `failures` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_attempt_at` datetime NOT NULL,
+  `blocked_until` datetime DEFAULT NULL,
+  PRIMARY KEY (`throttle_key`),
+  KEY `last_attempt_at` (`last_attempt_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+-- Table structure for table `schema_migrations`
+
+CREATE TABLE `schema_migrations` (
+  `version` varchar(64) NOT NULL,
+  `applied_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `schema_migrations` (`version`) VALUES ('001_authentication');
+
+-- --------------------------------------------------------
 
 -- Indexes for dumped tables
 

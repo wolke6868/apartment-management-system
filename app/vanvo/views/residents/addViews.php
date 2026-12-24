@@ -102,7 +102,7 @@
             </div>
 
             <div style="background-color: #fff3cd; color: #856404; padding: 15px; border-radius: 8px; border: 1px solid #ffeeba; margin-top: 10px; font-size: 0.95em;">
-                <i class="fas fa-info-circle"></i> <b>Lưu ý:</b> Mật khẩu ban đầu của tài khoản mới do quản trị hệ thống cấu hình.
+                <i class="fas fa-info-circle"></i> <b>Lưu ý:</b> Mật khẩu tạm thời được tạo ngẫu nhiên, chỉ hiển thị một lần sau khi tạo.
             </div>
 
             <div class="btn-group">

@@ -103,7 +103,10 @@
             <a href="<?php echo URLROOT; ?>/users/profile" class="menu-btn active">Tài khoản</a>
             <a href="#" class="menu-btn">Cư dân</a>
             </div>
-        <a href="<?php echo URLROOT; ?>/users/logout" class="menu-btn logout-btn">Đăng xuất</a>
+        <form action="<?php echo URLROOT; ?>/users/logout" method="post" style="margin-top:auto; width:100%;">
+            <?php Csrf::field(); ?>
+            <button type="submit" class="menu-btn logout-btn" style="width:100%; border:none; cursor:pointer;">Đăng xuất</button>
+        </form>
     </div>
 
     <div class="main-content">

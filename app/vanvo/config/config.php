@@ -25,11 +25,12 @@ define('DB_USER', $localDb['user']);
 define('DB_PASS', $localDb['password']);
 define('DB_NAME', 'apartment_test');
 
-// Initial password given to newly created accounts (no built-in fallback).
-$localDefaults = loadLocalConfig('app-defaults.ini', ['manager_password', 'resident_password']);
-define('DEFAULT_MANAGER_PASSWORD', $localDefaults['manager_password']);
-define('DEFAULT_RESIDENT_PASSWORD', $localDefaults['resident_password']);
-unset($localDb, $localDefaults);
+unset($localDb);
+
+// Authentication (see docs/AUTHENTICATION.md)
+define('SESSION_IDLE_TIMEOUT', 30 * 60);
+define('SESSION_ABSOLUTE_TIMEOUT', 12 * 60 * 60);
+define('TEMP_PASSWORD_HOURS', 72);
 
 // App Root (Đường dẫn thư mục vanvo)
 define('APPROOT', dirname(dirname(__FILE__)));

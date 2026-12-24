@@ -27,27 +27,107 @@ class UserModels {
         return $this->db->single();
     }
 
-    // 4. [QUAN TRỌNG] HÀM TẠO USER MỚI (Đã thêm Salt)
-    public function createUser($data) {
-        // Thêm cột 'salt' vào câu lệnh INSERT
-        $this->db->query('INSERT INTO users (fullname, email, phone, password, salt, role, avatar) VALUES (:name, :email, :phone, :pass, :salt, :role, :avatar)');
-        
-        $this->db->bind(':name', $data['name']);
-        $this->db->bind(':email', $data['email']);
-        $this->db->bind(':phone', $data['phone']);
-        $this->db->bind(':pass', $data['password']);
-        
-        // Bind Salt (Cái mà file cũ của bạn bị thiếu)
-        $this->db->bind(':salt', isset($data['salt']) ? $data['salt'] : ''); 
-        
-        $this->db->bind(':role', $data['role']);
-        $this->db->bind(':avatar', $data['avatar']);
+    /** The account for a login name. E-mail has no unique index: an ambiguous one matches nothing. */
+    public function findLoginAccount($email) {
+        if ($email === '') return false;
+        $this->db->query("SELECT *, (temp_password_expires_at IS NOT NULL AND temp_password_expires_at <= NOW()) AS temp_expired
+                          FROM users WHERE email = :email LIMIT 2");
+        $this->db->bind(':email', $email);
+        $rows = $this->db->resultSet();
+        // The column collation ignores accents and some invisible characters. Require the same text (ignoring
+        // case), or variants of one address would each get their own throttle counters.
+        return count($rows) === 1 && mb_strtolower($rows[0]->email, 'UTF-8') === mb_strtolower($email, 'UTF-8')
+            ? $rows[0] : false;
+    }
 
-        if ($this->db->execute()) {
-            return $this->db->lastInsertId(); // Trả về ID để dùng cho bảng residents
-        } else {
-            return false;
-        }
+    /** True if another account (not $exceptId) already uses this phone or non-empty e-mail. */
+    public function identifierTaken($phone, $email, $exceptId = 0) {
+        $this->db->query("SELECT id FROM users WHERE id <> :id AND (phone = :phone OR (:e1 <> '' AND email = :e2)) LIMIT 1");
+        $this->db->bind(':id', (int)$exceptId);
+        $this->db->bind(':phone', $phone);
+        $this->db->bind(':e1', $email);
+        $this->db->bind(':e2', $email);
+        return (bool)$this->db->single();
+    }
+
+    /**
+     * The only way an account is created. With $issue the result carries a random temporary password
+     * that must be changed at first login; without it the account cannot log in until an admin issues one.
+     * The plain temporary password exists only in the returned array.
+     */
+    public function createAccount($fullname, $email, $phone, $role, $issue) {
+        $temporary = ($issue && $email !== '') ? PasswordHelper::temporary() : null;
+        $hash = $temporary === null ? PasswordHelper::UNUSABLE : PasswordHelper::hash($temporary);
+
+        $this->db->query('INSERT INTO users (fullname, email, phone, password, salt, role, avatar,
+                                             must_change_password, reset_required, temp_password_expires_at)
+                          VALUES (:name, :email, :phone, :pass, \'\', :role, \'default_user.png\', 1, :reset,
+                                  IF(:issued = 1, NOW() + INTERVAL ' . (int)TEMP_PASSWORD_HOURS . ' HOUR, NULL))');
+        $this->db->bind(':name', $fullname);
+        $this->db->bind(':email', $email);
+        $this->db->bind(':phone', $phone);
+        $this->db->bind(':pass', $hash);
+        $this->db->bind(':role', $role);
+        $this->db->bind(':reset', $temporary === null ? 1 : 0);
+        $this->db->bind(':issued', $temporary === null ? 0 : 1);
+        $this->db->execute();
+        return ['id' => (int)$this->db->lastInsertId(), 'fullname' => $fullname, 'email' => $email, 'password' => $temporary];
+    }
+
+    /** Replaces the credential with a new temporary password and ends every session of the account. */
+    public function issueTemporaryPassword($id) {
+        $temporary = PasswordHelper::temporary();
+        $this->db->query('UPDATE users SET password = :pass, salt = \'\', must_change_password = 1, reset_required = 0,
+                          temp_password_expires_at = NOW() + INTERVAL ' . (int)TEMP_PASSWORD_HOURS . ' HOUR,
+                          password_changed_at = NULL, auth_version = auth_version + 1 WHERE id = :id');
+        $this->db->bind(':pass', PasswordHelper::hash($temporary));
+        $this->db->bind(':id', (int)$id);
+        $this->db->execute();
+        return $temporary;
+    }
+
+    /** A password chosen by the user. Other sessions become invalid through auth_version. */
+    public function changePassword($id, $password) {
+        $this->db->query('UPDATE users SET password = :pass, salt = \'\', must_change_password = 0, reset_required = 0,
+                          temp_password_expires_at = NULL, password_changed_at = NOW(),
+                          auth_version = auth_version + 1 WHERE id = :id');
+        $this->db->bind(':pass', PasswordHelper::hash($password));
+        $this->db->bind(':id', (int)$id);
+        return $this->db->execute();
+    }
+
+    /**
+     * Replaces the stored hash of the same password after a successful login (legacy MD5 or old parameters).
+     * The old value in the WHERE clause keeps a concurrent change from being overwritten.
+     */
+    public function upgradeHash($id, $oldHash, $password, $forceChange) {
+        $this->db->query('UPDATE users SET password = :pass, salt = \'\',
+                          must_change_password = IF(:force = 1, 1, must_change_password)
+                          WHERE id = :id AND password = :old');
+        $this->db->bind(':pass', PasswordHelper::hash($password));
+        $this->db->bind(':force', $forceChange ? 1 : 0);
+        $this->db->bind(':id', (int)$id);
+        $this->db->bind(':old', $oldHash);
+        return $this->db->execute();
+    }
+
+    public function requirePasswordChange($id) {
+        $this->db->query('UPDATE users SET must_change_password = 1 WHERE id = :id');
+        $this->db->bind(':id', (int)$id);
+        return $this->db->execute();
+    }
+
+    public function revokeSessions($id) {
+        $this->db->query('UPDATE users SET auth_version = auth_version + 1 WHERE id = :id');
+        $this->db->bind(':id', (int)$id);
+        return $this->db->execute();
+    }
+
+    public function setEmail($id, $email) {
+        $this->db->query('UPDATE users SET email = :email WHERE id = :id');
+        $this->db->bind(':email', $email);
+        $this->db->bind(':id', (int)$id);
+        return $this->db->execute();
     }
 
     // 5. Cập nhật Profile
@@ -65,22 +145,6 @@ class UserModels {
             $this->db->bind(':avatar', $avatar);
         }
         return $this->db->execute();
-    }
-
-    // 6. Cập nhật mật khẩu
-    public function updatePassword($id, $newPassword) {
-        // Lưu ý: Nếu đổi pass ở đây mà muốn dùng MD5 thì controller phải xử lý hash trước
-        $this->db->query('UPDATE users SET password = :password WHERE id = :id');
-        $this->db->bind(':password', $newPassword);
-        $this->db->bind(':id', $id);
-        return $this->db->execute();
-    }
-    
-    // 7. Get User By Email (Giống hàm 1 nhưng giữ lại để tránh lỗi code cũ gọi)
-    public function getUserByEmail($email) {
-        $this->db->query("SELECT * FROM users WHERE email = :email");
-        $this->db->bind(':email', $email);
-        return $this->db->single();
     }
 }
 ?>

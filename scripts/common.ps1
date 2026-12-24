@@ -28,6 +28,22 @@ function Invoke-TestSql([string]$Sql, [string]$Database = '') {
     return $out
 }
 
+# Password of one demo account (keys: admin, manager_a, manager_b, resident1..3).
+function Get-DemoPassword([string]$Key) {
+    $demo = ConvertFrom-StringData (Get-Content "$Repo\.local\demo-accounts.ini" -Raw)
+    if (-not $demo[$Key]) { throw "demo-accounts.ini has no '$Key'" }
+    return $demo[$Key].Trim('"')
+}
+function Get-DemoPasswordFor([string]$Email) {
+    $key = @{ 'admin@example.test' = 'admin'; 'manager.a@example.test' = 'manager_a'; 'manager.b@example.test' = 'manager_b'
+              'resident1@example.test' = 'resident1'; 'resident2@example.test' = 'resident2'; 'resident3@example.test' = 'resident3' }[$Email]
+    return Get-DemoPassword $key
+}
+# Tables whose content the tests compare. login_throttle is excluded: every login updates its counters.
+function Get-DataTables {
+    (Invoke-TestSql "SELECT table_name FROM information_schema.tables WHERE table_schema='apartment_test' AND table_name <> 'login_throttle' ORDER BY 1") -join ','
+}
+
 # Throws unless the server answering on 3307 really is the test instance.
 function Assert-TestServer {
     $row = Invoke-TestSql 'SELECT @@port, @@datadir'

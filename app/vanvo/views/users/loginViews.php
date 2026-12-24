@@ -3,9 +3,9 @@
 <div class="wrapper">
     <h2>ĐĂNG NHẬP</h2>
 
-    <?php if(!empty($data['email_err']) || !empty($data['password_err'])): ?>
+    <?php if(!empty($data['email_err']) || !empty($data['password_err']) || !empty($data['login_err'])): ?>
         <div style="background: rgba(255,255,255,0.5); color: #8B0000; padding: 10px; border-radius: 5px; margin-bottom: 20px; text-align: center; border: 1px solid #A08358;">
-            <i class="fas fa-exclamation-circle"></i> Thông tin đăng nhập chưa đúng
+            <i class="fas fa-exclamation-circle"></i> <?php echo $data['login_err'] ?: 'Thông tin đăng nhập chưa đúng'; ?>
         </div>
     <?php endif; ?>
     
@@ -14,7 +14,7 @@
 
         <div class="form-group">
             <label for="email"><i class="fas fa-envelope"></i> Email / Tài khoản</label>
-            <input type="text" name="email" id="email" value="<?php echo $data['email']; ?>" 
+            <input type="text" name="email" id="email" value="<?php echo htmlspecialchars($data['email'], ENT_QUOTES, 'UTF-8'); ?>" 
                    placeholder="Nhập email của bạn..."
                    class="<?php echo (!empty($data['email_err'])) ? 'is-invalid' : ''; ?>">
             <span style="color:#8B0000; font-size:0.85em; margin-top: 5px; display:block;">
@@ -25,7 +25,7 @@
         <div class="form-group">
             <label for="password"><i class="fas fa-lock"></i> Mật khẩu</label>
             <div style="position: relative;">
-                <input type="password" name="password" id="password" value="<?php echo $data['password']; ?>"
+                <input type="password" name="password" id="password" autocomplete="current-password"
                        placeholder="Nhập mật khẩu..." style="padding-right: 40px;">
                 <i class="fas fa-eye" id="togglePassword" 
                    style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #A08358;"></i>

@@ -5,25 +5,47 @@ class Database {
     private $pass = DB_PASS;
     private $dbname = DB_NAME;
 
+    // One connection per request, so a transaction covers every model. Not persistent: a request that
+    // dies inside a transaction must not hand the open transaction to the next one.
+    private static $shared = null;
+
     private $dbh;
     private $stmt;
     private $error;
 
     public function __construct() {
+        if (self::$shared !== null) {
+            $this->dbh = self::$shared;
+            return;
+        }
         $dsn = 'mysql:host=' . $this->host . ';dbname=' . $this->dbname;
         $options = array(
-            PDO::ATTR_PERSISTENT => true,
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
         );
 
         try {
-            $this->dbh = new PDO($dsn, $this->user, $this->pass, $options);
+            $this->dbh = self::$shared = new PDO($dsn, $this->user, $this->pass, $options);
         } catch(PDOException $e) {
             $this->error = $e->getMessage();
             // Do not show connection details (user, host) to the visitor.
             error_log('Database connection failed: ' . $this->error);
             http_response_code(500);
             exit('Không thể kết nối cơ sở dữ liệu. Vui lòng kiểm tra cấu hình.');
+        }
+    }
+
+    /** Runs $work in one transaction (joins the current one); any exception rolls everything back. */
+    public static function transaction(callable $work) {
+        if (self::$shared === null) new self();
+        if (self::$shared->inTransaction()) return $work();
+        self::$shared->beginTransaction();
+        try {
+            $result = $work();
+            self::$shared->commit();
+            return $result;
+        } catch (Throwable $e) {
+            if (self::$shared->inTransaction()) self::$shared->rollBack();
+            throw $e;
         }
     }
 
