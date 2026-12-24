@@ -1,10 +1,12 @@
 -- FAKE demo data for apartment_test only. Safe to reload.
--- Run through scripts/seed-db.ps1, which sets one @hash_<account> per account (modern hashes).
+-- Run through scripts/seed-db.ps1, which sets @seed_port and @seed_datadir (the
+-- instance of this project) and one @hash_<account> per account (modern hashes).
 SET NAMES utf8mb4;
 
 DELIMITER //
 BEGIN NOT ATOMIC
-  IF DATABASE() <> 'apartment_test' OR @@port <> 3307 OR @@datadir NOT LIKE '%mariadb-test%' THEN
+  IF DATABASE() <> 'apartment_test' OR @seed_port IS NULL OR @seed_datadir IS NULL OR @@port = 3306 OR @@port <> @seed_port
+     OR TRIM(TRAILING '/' FROM REPLACE(@@datadir, CHAR(92), '/')) <> @seed_datadir THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Refusing to seed: not the test database';
   END IF;
   IF @hash_admin IS NULL OR @hash_manager_a IS NULL OR @hash_manager_b IS NULL
