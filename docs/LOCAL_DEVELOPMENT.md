@@ -173,10 +173,11 @@ Test form trên Edge headless (chỉ `127.0.0.1`) và kiểm tra media chỉ đ�
 ```powershell
 .\scripts\test-csrf.ps1
 .\scripts\test-xss.ps1
+.\scripts\test-sql-input.ps1
 .\scripts\test-browser-security.ps1
 ```
 
-Test method, CSRF, XSS và header, xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Cả ba **nạp lại seed**.
+Test method, CSRF, XSS và header, xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Cả bốn **nạp lại seed**. Thư viện frontend nằm trong `app\public\vendor\`, không cần Internet: [THIRD_PARTY_DEPENDENCIES.md](THIRD_PARTY_DEPENDENCIES.md). Tổng kết bảo mật: [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
 **Giới hạn của Apache test:** `display_errors` tắt (xem lỗi trong `.runtime\logs\php-error.log`), `upload_max_filesize` 5M, `post_max_size` 8M, vượt thì HTTP 413. Sau khi đổi `httpd-test.conf` phải khởi động lại Apache test. Chi tiết, sao lưu và khôi phục media: [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md).
 
@@ -207,6 +208,5 @@ Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION
 - Schema lấy từ dump cũ, **chưa đối chiếu** với database đang chạy trên port 3306.
 - PHP dùng `php.ini` của XAMPP, với log, session, thư mục tạm chuyển vào `.runtime\` và `allow_url_fopen=Off`.
 - Apache test chỉ nạp các module cần cho ứng dụng, có thể ít hơn Apache XAMPP.
-- Chưa test trên trình duyệt, nên chưa kiểm chứng giao diện và JavaScript.
-- Upload file được test qua HTTP, chưa test trên trình duyệt. Thêm/sửa/xóa mới được test ở mức phân quyền, chưa test đầy đủ nghiệp vụ.
+- Test trình duyệt kiểm tra hành vi (JavaScript, form, upload, CSV), không kiểm tra bố cục giao diện. Nghiệp vụ chưa được test đầy đủ.
 - Server không tự chạy lại sau khi khởi động lại máy.

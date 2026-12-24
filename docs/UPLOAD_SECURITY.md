@@ -179,7 +179,7 @@ Quy trình này được kiểm thử tự động bằng dữ liệu giả. Ả
 Cần `php` trong `PATH` và không có `.local\media.ini`. Cả hai script **nạp lại seed**, sinh fixture giả lúc chạy và chỉ xóa file do chúng tạo.
 
 - `test-upload-security.ps1`: 239 PASS, 1 BLOCKED (symbolic link: Windows không cho tài khoản này tạo), ngày 2026-12-24.
-- `test-browser-forms.ps1`: Edge headless gửi các form ảnh và CSV; mọi host ngoài `127.0.0.1` bị chặn. 10/10.
+- `test-browser-forms.ps1`: Edge headless gửi các form ảnh và CSV; mọi host ngoài `127.0.0.1` bị chặn. 13/13.
 
 Đổi kỳ vọng có chủ đích theo PROMPT 008B: các ca WebP từ "được nhận" thành "bị từ chối trước khi giải mã".
 
