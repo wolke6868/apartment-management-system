@@ -10,7 +10,7 @@
             <div class="form-group"><label>Họ tên *</label><input type="text" name="fullname" required></div>
             <div class="form-group"><label>SĐT*</label><input type="text" name="phone" required></div>
             <div class="form-group"><label>Email (Login ID) *</label><input type="text" name="email" required></div>
-            <div style="margin-top: 15px; font-size: 0.9em; background: #FFF8E1; padding: 10px; border-radius: 5px;">Mật khẩu ban đầu do quản trị hệ thống cấu hình.</div>
+            <div style="margin-top: 15px; font-size: 0.9em; background: #FFF8E1; padding: 10px; border-radius: 5px;">Mật khẩu tạm thời được tạo ngẫu nhiên, chỉ hiển thị một lần sau khi tạo.</div>
             <button type="submit" class="btn-buy" style="margin-top: 20px; width: 100%;">Tạo mới</button>
         </form>
     </div>

@@ -106,7 +106,10 @@
            
         </div>
 
-        <a href="<?php echo URLROOT; ?>/users/logout" class="menu-btn logout-btn">Đăng xuất</a>
+        <form action="<?php echo URLROOT; ?>/users/logout" method="post" style="margin-top:auto; width:100%;">
+            <?php Csrf::field(); ?>
+            <button type="submit" class="menu-btn logout-btn" style="width:100%; cursor:pointer;">Đăng xuất</button>
+        </form>
     </div>
 
     <div class="main-content">
@@ -156,6 +159,7 @@
             <h2 class="profile-header">Đổi mật khẩu</h2>
 
             <form action="<?php echo URLROOT; ?>/users/change_password" method="POST">
+                <?php Csrf::field(); ?>
                 <div class="form-group" style="position: relative;">
     <label class="form-label">Mật khẩu hiện tại</label>
     <input type="password" name="current_password" id="current_password"

@@ -10,7 +10,7 @@ function New-Secret {
     return ([Convert]::ToBase64String($bytes) -replace '[^A-Za-z0-9]', '').Substring(0, 24)
 }
 
-foreach ($name in 'test-root.cnf', 'app-db.ini', 'app-defaults.ini', 'demo-accounts.ini') {
+foreach ($name in 'test-root.cnf', 'app-db.ini', 'demo-accounts.ini') {
     $target = "$repo\.local\$name"
     if (Test-Path $target) { Write-Output "keep    .local\$name"; continue }
     $lines = Get-Content "$repo\config\$name.example" | ForEach-Object {

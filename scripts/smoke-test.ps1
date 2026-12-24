@@ -5,7 +5,6 @@
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Pass = (Get-Content "$Repo\.local\demo-accounts.ini" | ConvertFrom-StringData).password.Trim('"')
 $Results = New-Object System.Collections.Generic.List[object]
 $PhpErr = '(<b>)?(Fatal error|Parse error|Warning|Notice|Deprecated)(</b>)?:\s|Uncaught |SQLSTATE'
 
@@ -42,13 +41,14 @@ function Test-Login($Id, $Role, $Email) {
     $jar = New-Object Net.CookieContainer
     $page = Send-Http $jar '/users/login'
     $token = [regex]::Match($page.Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
-    $r = Send-Http $jar '/users/login' @{ email = $Email; password = $Pass; csrf_token = $token }
+    $r = Send-Http $jar '/users/login' @{ email = $Email; password = (Get-DemoPasswordFor $Email); csrf_token = $token }
     Add-Result $Id $Role '302 to /dashboard' "Location=$($r.Location)" $r.Status ($r.Status -eq 302 -and $r.Location -eq "$Base/dashboard") $r.Body
     return $jar
 }
 
 function Test-Logout($Id, $Role, $Jar) {
-    $r = Send-Http $Jar '/users/logout'
+    $token = [regex]::Match((Send-Http $Jar '/users/profile').Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
+    $r = Send-Http $Jar '/users/logout' @{ csrf_token = $token }
     $after = Send-Http $Jar '/dashboard'
     $ok = $r.Status -eq 302 -and $r.Location -eq "$Base/users/login" -and $after.Status -eq 302 -and $after.Location -eq "$Base/users/login"
     Add-Result $Id $Role 'logout; dashboard no longer accessible' "logout $($r.Status), dashboard after $($after.Status)" $r.Status $ok
@@ -56,7 +56,8 @@ function Test-Logout($Id, $Role, $Jar) {
 
 function Get-Rooms($Body) { @([regex]::Matches($Body, 'Demo Tower [AB]-\d{3}') | ForEach-Object Value | Sort-Object -Unique) }
 
-$tables = (Invoke-TestSql "SELECT table_name FROM information_schema.tables WHERE table_schema='apartment_test' ORDER BY 1") -join ','
+Invoke-TestSql 'DELETE FROM login_throttle' 'apartment_test'
+$tables = Get-DataTables
 $before = (Invoke-TestSql "CHECKSUM TABLE $tables" 'apartment_test') -join ';'
 
 # --- login page
@@ -143,8 +144,8 @@ foreach ($c in @(@{ id = 'T50'; path = '/buildings'; marker = 'Demo Tower A' }, 
 # --- bad credentials
 foreach ($c in @(@{ id = 'T60'; mail = 'admin@example.test'; what = 'wrong password' }, @{ id = 'T61'; mail = 'nobody@example.test'; what = 'unknown email' })) {
     $jar = New-Object Net.CookieContainer
-    $null = Send-Http $jar '/users/login'
-    $r = Send-Http $jar '/users/login' @{ email = $c.mail; password = 'definitely-wrong' }
+    $token = [regex]::Match((Send-Http $jar '/users/login').Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
+    $r = Send-Http $jar '/users/login' @{ email = $c.mail; password = 'definitely-wrong'; csrf_token = $token }
     $after = Send-Http $jar '/dashboard'
     $ok = $r.Status -eq 200 -and $r.Body -match 'fa-exclamation-circle' -and $after.Status -eq 302
     Add-Result $c.id 'anonymous' "$($c.what): error shown, no session" "error shown=$($r.Body -match 'fa-exclamation-circle'), dashboard=$($after.Status)" $r.Status $ok $r.Body

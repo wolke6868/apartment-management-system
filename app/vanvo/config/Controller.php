@@ -1,5 +1,31 @@
 <?php
 class Controller {
+    protected function redirect($path) {
+        header('location: ' . URLROOT . $path);
+        exit;
+    }
+
+    protected function requirePost() {
+        if ($_SERVER['REQUEST_METHOD'] != 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Method Not Allowed');
+        }
+    }
+
+    /**
+     * Hands temporary passwords to the administrator who created them: rendered in this response only,
+     * never stored in the session, a URL or a log, and not cacheable.
+     */
+    protected function showCredentials(array $accounts, $back, $note = '') {
+        header('Cache-Control: no-store');
+        header('Pragma: no-cache');
+        header('Referrer-Policy: no-referrer');
+        $this->view('users/issued_credentials', ['accounts' => $accounts, 'back' => $back, 'note' => $note]);
+        exit;
+    }
+
     // 1. Load Model (Tự thêm đuôi Models)
     // VD: $this->model('User') -> tìm UserModels.php
     public function model($model) {

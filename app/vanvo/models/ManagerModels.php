@@ -46,28 +46,7 @@ public function getAllManagers() {
         return $this->db->single();
     }
 
-    // 3. Tạo Manager mới
-    public function createManager($fullname, $email, $phone, $password) {
-        $this->db->query("INSERT INTO users (fullname, email, phone, password, role, salt) 
-                          VALUES (:name, :email, :phone, :pass, 'manager', :salt)");
-
-        // Legacy MD5 + salt, kept to match the current login logic (to be replaced in P0 Authentication).
-        // The salt is generated per account instead of being hardcoded.
-        $salt = uniqid();
-        $hashed_pass = md5($password . $salt);
-        $this->db->bind(':salt', $salt);
-
-        $this->db->bind(':name', $fullname);
-        $this->db->bind(':email', $email);
-        $this->db->bind(':phone', $phone);
-        $this->db->bind(':pass', $hashed_pass);
-
-        if ($this->db->execute()) {
-            return $this->db->lastInsertId();
-        } else {
-            return false;
-        }
-    }
+    // Tài khoản Manager được tạo qua UserModels::createAccount (một đường duy nhất).
 
     // =========================================================
     // PHẦN QUAN TRỌNG: PHÂN CÔNG VÀO BẢNG 'building_managers'
@@ -146,7 +125,7 @@ public function getAllManagers() {
         $this->db->query($sql);
         $this->db->bind(':id', $id);
         $this->db->bind(':name', $fullname);
-        $this->db->bind(':email', $email);
+        $this->db->bind(':email', Email::normalize($email));
         $this->db->bind(':phone', $phone);
         if($avatar) $this->db->bind(':avatar', $avatar);
         

@@ -31,6 +31,23 @@ class ResidentModels extends Database {
         return $this->db->single();
     }
 
+    /** True if another resident profile (not $exceptId) uses this phone or non-empty e-mail. */
+    public function identifierTaken($phone, $email, $exceptId = 0) {
+        $this->db->query("SELECT id FROM residents WHERE id <> :id AND (phone = :phone OR (:e1 <> '' AND email = :e2)) LIMIT 1");
+        $this->db->bind(':id', (int)$exceptId);
+        $this->db->bind(':phone', $phone);
+        $this->db->bind(':e1', $email);
+        $this->db->bind(':e2', $email);
+        return (bool)$this->db->single();
+    }
+
+    /** True if a resident profile belongs to this account. */
+    public function hasProfile($user_id) {
+        $this->db->query("SELECT id FROM residents WHERE user_id = :uid LIMIT 1");
+        $this->db->bind(':uid', $user_id);
+        return (bool)$this->db->single();
+    }
+
     // 3. Kiểm tra xem cư dân đã ở trong tòa nhà chưa
     public function checkResidentInBuilding($resident_id, $building_id) {
         $this->db->query("SELECT id FROM resident_building WHERE resident_id = :rid AND building_id = :bid");

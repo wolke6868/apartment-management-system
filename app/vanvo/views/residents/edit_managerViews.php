@@ -232,6 +232,14 @@ $bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
                 <input type="hidden" name="return_building" value="<?php echo $bid; ?>">
             </form>
 
+            <?php if (Auth::isAdmin()): ?>
+            <form action="<?php echo URLROOT; ?>/residents/reset_account/<?php echo $data['resident']->id; ?>" method="post"
+                  style="margin-top: 15px;" onsubmit="return confirm('Cấp mật khẩu tạm thời mới cho tài khoản của cư dân này?');">
+                <?php Csrf::field(); ?>
+                <button type="submit" class="btn-cancel"><i class="fas fa-key"></i> Kích hoạt / đặt lại mật khẩu đăng nhập</button>
+            </form>
+            <?php endif; ?>
+
         </div>
     </div>
 

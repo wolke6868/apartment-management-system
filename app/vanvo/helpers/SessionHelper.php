@@ -1,8 +1,70 @@
 <?php
-// Kiểm tra nếu session chưa start thì start
-if (session_status() == PHP_SESSION_NONE) {
-    session_start();
+/** Session configuration and lifecycle (see docs/AUTHENTICATION.md). */
+class Session {
+    public static function start() {
+        if (session_status() !== PHP_SESSION_NONE) return;
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        ini_set('session.gc_maxlifetime', (string)SESSION_ABSOLUTE_TIMEOUT);
+        session_set_cookie_params(self::cookieParams());
+        session_start();
+        self::expire(time());
+    }
+
+    /** Secure is set when the site is configured or reached over HTTPS; local HTTP keeps working. */
+    public static function cookieParams() {
+        $https = parse_url(URLROOT, PHP_URL_SCHEME) === 'https'
+            || (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off');
+        return [
+            'lifetime' => 0,
+            'path'     => rtrim((string)parse_url(URLROOT, PHP_URL_PATH), '/') ?: '/',
+            'secure'   => $https,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ];
+    }
+
+    private static function expire($now) {
+        if (!isset($_SESSION['user_id'])) return;
+        if (!isset($_SESSION['login_at'], $_SESSION['last_seen'])
+            || $now - $_SESSION['last_seen'] >= SESSION_IDLE_TIMEOUT
+            || $now - $_SESSION['login_at'] >= SESSION_ABSOLUTE_TIMEOUT) {
+            self::reset();
+            return;
+        }
+        $_SESSION['last_seen'] = $now;
+    }
+
+    /** Starts the authenticated session: new id, no data carried over, new CSRF token. */
+    public static function login($user) {
+        self::reset();
+        $_SESSION['user_id'] = (int)$user->id;
+        $_SESSION['auth_version'] = (int)$user->auth_version;
+        $_SESSION['login_at'] = $_SESSION['last_seen'] = time();
+        $_SESSION['user_email'] = $user->email;
+        $_SESSION['user_name'] = $user->fullname;
+        $_SESSION['role'] = $user->role;
+        $_SESSION['user_avatar'] = $user->avatar;
+    }
+
+    /** Drops all data and replaces the id; the request keeps a usable (anonymous) session. */
+    public static function reset() {
+        $_SESSION = [];
+        session_regenerate_id(true);
+    }
+
+    /** Logout: data, server file and cookie are removed. */
+    public static function destroy() {
+        $_SESSION = [];
+        $params = self::cookieParams();
+        unset($params['lifetime']);
+        setcookie(session_name(), '', ['expires' => time() - 3600] + $params);
+        session_destroy();
+    }
 }
+
+Session::start();
 
 function flash($name = '', $message = '', $class = 'success'){
     if(!empty($name)){

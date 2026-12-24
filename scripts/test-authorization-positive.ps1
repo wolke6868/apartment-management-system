@@ -6,7 +6,6 @@
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Pass = (Get-Content "$Repo\.local\demo-accounts.ini" | ConvertFrom-StringData).password.Trim('"')
 $Results = New-Object System.Collections.Generic.List[object]
 $Month = Get-Date -Format 'yyyy-MM'
 
@@ -43,16 +42,19 @@ function Send-Http($Who, [string]$Path, $Form, [string]$Referer, $File) {
     return $out
 }
 
-function New-User([string]$Name, [string]$Email) {
+function New-User([string]$Name, [string]$Email, [string]$Password) {
+    if (-not $Password) { $Password = Get-DemoPasswordFor $Email }
     $who = [pscustomobject]@{ Name = $Name; Jar = New-Object Net.CookieContainer; Token = '' }
     $page = Send-Http $who '/users/login'
     $who.Token = [regex]::Match($page.Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
-    $r = Send-Http $who '/users/login' @{ email = $Email; password = $Pass }
+    $r = Send-Http $who '/users/login' @{ email = $Email; password = $Password }
     if ($r.Status -ne 302) { throw "login failed for $Name (HTTP $($r.Status))" }
+    # the CSRF token is replaced at login
+    $who.Token = [regex]::Match((Send-Http $who '/users/profile').Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
     return $who
 }
 
-$Tables = (Invoke-TestSql "SELECT table_name FROM information_schema.tables WHERE table_schema='apartment_test' ORDER BY 1") -join ','
+$Tables = Get-DataTables
 function Get-Sum { (Invoke-TestSql "CHECKSUM TABLE $Tables" 'apartment_test') -join ';' }
 function Sql([string]$q) { Invoke-TestSql $q 'apartment_test' }
 function Val([string]$q) { [string](Sql $q) }
@@ -154,8 +156,8 @@ try {
         Set-Content "$Repo\.runtime\logs\fixtures-positive.txt" -Encoding UTF8
 
     $admin = New-User 'admin' 'admin@example.test'
-    $mgr   = New-User 'manager 1' 'fxm1@fixture.test'
-    $mgr2  = New-User 'manager 2' 'fxm2@fixture.test'
+    $mgr   = New-User 'manager 1' 'fxm1@fixture.test' (Get-DemoPassword 'manager_a')
+    $mgr2  = New-User 'manager 2' 'fxm2@fixture.test' (Get-DemoPassword 'manager_a')
 
     # ---------------- resident scope consistency
     $g = 'scope'
@@ -204,7 +206,10 @@ try {
                                   'ZZFX Link,0999000099,999000000099,mail@fixture.test,1990-01-01,Nam')
     $r = Send-Http $mgr '/residents/import' @{ return_building = $b1 } $null $csv
     Add-Result $g 'manager 1' 'import skips rows matching an existing account (phone, email)' ($r.Status -eq 302 -and (Get-Sum) -eq $before) "status $($r.Status)"
-    Op $g $admin 'admin can still link an existing account' "/residents/add?building_id=$b1" (New-ResidentForm 'ZZFX Admin link' '0999000003' 'ZZFXL4') "SELECT COUNT(*) FROM residents r JOIN users u ON u.id=r.user_id WHERE u.phone='0999000003'" '1'
+    # 007: a matching phone is not proof of identity, so not even an admin links silently
+    $before = Get-Sum
+    $null = Send-Http $admin "/residents/add?building_id=$b1" (New-ResidentForm 'ZZFX Admin link' '0999000003' 'ZZFXL4')
+    Add-Result $g 'admin' 'adding with an existing account phone creates and links nothing' ((Get-Sum) -eq $before) ''
 
     # ---------------- admin: allowed operations
     $g = 'admin'
@@ -219,7 +224,11 @@ try {
     Op $g $admin 'unassign apartment' "/residents/unassign/$ra" @{ return_room = $a1 } "SELECT CONCAT(IFNULL(resident_id,'none'),'|',status) FROM apartments WHERE id=$a1" 'none|available'
     # Lead decision 5: a building relation must exist first; the existing add-resident flow creates it.
     Deny $g $admin 'cannot assign a resident to a building without a link' '/residents/assign_direct' @{ resident_id = $ra; apartment_id = $c1 }
-    Op $g $admin 'link existing resident to a second building (add form, same phone)' "/residents/add?building_id=$b2" (New-ResidentForm 'ZZFX Admin resident' '0999200001' 'ZZFXA1') "SELECT COUNT(*) FROM resident_building WHERE resident_id=$ra AND building_id=$b2" '1'
+    # 007: the add form only offers the existing profile; linking is a separate explicit request
+    $before = Get-Sum
+    $r = Send-Http $admin "/residents/add?building_id=$b2" (New-ResidentForm 'ZZFX Admin resident' '0999200001' 'ZZFXA1')
+    Add-Result $g 'admin' 'add form with a known phone shows confirmation and writes nothing' ((Get-Sum) -eq $before -and $r.Body -match 'residents/link_building') "status $($r.Status)"
+    Op $g $admin 'link existing resident to a second building (explicit)' '/residents/link_building' @{ resident_id = $ra; building_id = $b2 } "SELECT COUNT(*) FROM resident_building WHERE resident_id=$ra AND building_id=$b2" '1'
     Add-Result $g 'admin' 'linking does not duplicate the resident record' ((Val "SELECT COUNT(*) FROM residents WHERE phone='0999200001'") -eq '1') ''
     Op $g $admin 'assign after linking' '/residents/assign_direct' @{ resident_id = $ra; apartment_id = $c1 } "SELECT resident_id FROM apartments WHERE id=$c1" $ra
     Op $g $admin 'delete resident' "/residents/delete/$ra" @{ return_building = $b1 } "SELECT COUNT(*) FROM residents WHERE id=$ra" '0'

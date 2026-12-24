@@ -6,7 +6,6 @@
 Assert-TestServer
 
 $Base = "http://127.0.0.1:$WebPort/Apartment"
-$Pass = (Get-Content "$Repo\.local\demo-accounts.ini" | ConvertFrom-StringData).password.Trim('"')
 $Results = New-Object System.Collections.Generic.List[object]
 $PhpErr = '(<b>)?(Fatal error|Parse error|Warning|Notice|Deprecated)(</b>)?:\s|Uncaught |SQLSTATE'
 # Fake data of each tower; none of it may appear in a response to someone without access.
@@ -60,15 +59,18 @@ function New-Guest {
     return $who
 }
 
-function New-User([string]$Name, [string]$Email) {
+function New-User([string]$Name, [string]$Email, [string]$Password) {
+    if (-not $Password) { $Password = Get-DemoPasswordFor $Email }
     $who = New-Guest
     $who.Name = $Name
-    $r = Send-Http $who '/users/login' @{ email = $Email; password = $Pass }
+    $r = Send-Http $who '/users/login' @{ email = $Email; password = $Password }
     if ($r.Status -ne 302 -or $r.Location -ne "$Base/dashboard") { throw "login failed for $Name (HTTP $($r.Status))" }
+    # the CSRF token is replaced at login
+    $who.Token = [regex]::Match((Send-Http $who '/users/profile').Body, 'name="csrf_token" value="([0-9a-f]+)"').Groups[1].Value
     return $who
 }
 
-$Tables = (Invoke-TestSql "SELECT table_name FROM information_schema.tables WHERE table_schema='apartment_test' ORDER BY 1") -join ','
+$Tables = Get-DataTables
 function Get-Sum { (Invoke-TestSql "CHECKSUM TABLE $Tables" 'apartment_test') -join ';' }
 function Sql([string]$q) { Invoke-TestSql $q 'apartment_test' }
 
@@ -131,8 +133,8 @@ try {
     $admin = New-User 'admin' 'admin@example.test'
     $mgrA  = New-User 'manager A' 'manager.a@example.test'
     $mgrB  = New-User 'manager B' 'manager.b@example.test'
-    $mgrC  = New-User 'manager none' 'manager.c@example.test'
-    $mgrD  = New-User 'manager multi' 'manager.d@example.test'
+    $mgrC  = New-User 'manager none' 'manager.c@example.test' (Get-DemoPassword 'manager_a')
+    $mgrD  = New-User 'manager multi' 'manager.d@example.test' (Get-DemoPassword 'manager_a')
     $res   = New-User 'resident' 'resident3@example.test'
 
     # ---------------- every protected action (GET without form, POST with form)
@@ -146,6 +148,7 @@ try {
         @('/managers/import/1', @{}), @('/managers/edit/2', $null),
         @('/managers/update/2', @{ fullname = 'X'; phone = '0000000888'; email = 'x@example.test' }),
         @('/managers/delete/2', @{}),
+        @('/managers/reset_password/2', @{}), @('/residents/reset_account/1', @{}),
         @('/apartments/add_bulk', $null),
         @('/apartments/add_bulk', @{ building_id = '1'; start_floor = '1'; end_floor = '1'; rooms_per_floor = '5'; room_type = 'x'; area = '1' })
     )
@@ -163,6 +166,7 @@ try {
         @('/residents/edit/1', $null), @('/residents/edit/1', $resident), @('/residents/delete/1', @{}), @('/residents/unassign/1', @{}),
         @('/residents/add_vehicle', @{ resident_id = '1'; building_id = '1'; basement_id = '1'; vehicle_type = 'car'; license_plate = 'X-1'; brand = 'x' }),
         @('/residents/delete_vehicle/1', $null),
+        @('/residents/link_building', @{ resident_id = '1'; building_id = '1' }),
         @('/services?building_id=1', $null), @('/services/add', @{ building_id = '1'; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
         @('/services/update', @{ building_id = '1'; id = '1'; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
         @('/services/delete/1', @{ return_building = '1' })
@@ -226,6 +230,8 @@ try {
             @('/residents/add_vehicle', @{ resident_id = "$($s.myres)"; building_id = "$($s.myb)"; basement_id = "$($s.obs)"; vehicle_type = 'car'; license_plate = 'X-5'; brand = 'x' }),
             @("/residents/delete_vehicle/$($s.ov)", $null),
             @("/residents/get_vehicles_json/$($s.or)", $null),
+            @('/residents/link_building', @{ resident_id = "$($s.or)"; building_id = "$($s.myb)" }),
+            @('/residents/link_building', @{ resident_id = "$($s.myres)"; building_id = "$($s.ob)" }),
             @("/services?building_id=$($s.ob)", $null),
             @('/services/add', @{ building_id = "$($s.ob)"; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
             @('/services/update', @{ building_id = "$($s.ob)"; id = "$($s.os)"; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
@@ -333,7 +339,7 @@ try {
     # Profile: only the own record, role not changeable
     Test-Write '6 resident' $res 'profile edit ignores id/role from client' '/users/profile' @{ fullname = 'Demo Res Edited'; phone = '0000000006'; id = '1'; user_id = '1'; role = 'admin' } "SELECT CONCAT((SELECT role FROM users WHERE id=6),'|',(SELECT fullname FROM users WHERE id=1))" 'resident|Demo Admin'
     $hash1 = [string](Sql 'SELECT password FROM users WHERE id=1')
-    $null = Send-Http $res '/users/change_password' @{ id = '1'; current_password = $Pass; new_password = "$Pass-2"; confirm_password = "$Pass-2" }
+    $null = Send-Http $res '/users/change_password' @{ id = '1'; current_password = (Get-DemoPassword 'resident3'); new_password = "$(Get-DemoPassword 'resident3')-2"; confirm_password = "$(Get-DemoPassword 'resident3')-2" }
     Add-Result '6 resident' 'resident' 'password change cannot target another user' ([string](Sql 'SELECT password FROM users WHERE id=1') -eq $hash1) ''
 
     # Session is re-checked against the database on every request

@@ -1,106 +1,77 @@
 <?php
 class UsersControllers extends Controller {
+    // One message for unknown e-mail, wrong password and unusable account.
+    const LOGIN_FAILED = 'Thông tin đăng nhập chưa đúng';
+    const LOGIN_THROTTLED = 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lúc rồi thử lại.';
+
     public function __construct() {
         $this->userModel = $this->model('User');
+        $this->throttle = $this->model('LoginThrottle');
     }
 
     public function login() {
         // Nếu đã đăng nhập thì chuyển hướng ngay
-        if ($user = Auth::user()) {
-            $this->redirectBasedOnRole($user->role);
-            return;
+        if (Auth::user()) {
+            $this->redirect('/dashboard');
         }
 
-        // Xử lý khi Submit Form
+        $data = ['email' => '', 'email_err' => '', 'password_err' => '', 'login_err' => ''];
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            
-            // 1. Sanitize dữ liệu
-            $_POST = filter_input_array(INPUT_POST, FILTER_SANITIZE_STRING);
-            
-            $data = [
-                'email' => trim($_POST['email']),
-                'password' => trim($_POST['password']),
-                'email_err' => '',
-                'password_err' => ''
-            ];
+            Csrf::validate();
+            $data['email'] = trim($this->post('email'));
+            $password = $this->post('password'); // used exactly as typed
 
-            // 2. Validate
-            if (empty($data['email'])) { $data['email_err'] = 'Vui lòng nhập email'; }
-            if (empty($data['password'])) { $data['password_err'] = 'Vui lòng nhập mật khẩu'; }
+            if ($data['email'] === '') { $data['email_err'] = 'Vui lòng nhập email'; }
+            if ($password === '') { $data['password_err'] = 'Vui lòng nhập mật khẩu'; }
 
-            // 3. Tìm User
-            $user = $this->userModel->getUserByEmail($data['email']);
-            if (!$user) { $data['email_err'] = 'Email không tồn tại'; }
-
-            // 4. Nếu không có lỗi form & tìm thấy user -> Check Pass
-            if (empty($data['email_err']) && empty($data['password_err']) && $user) {
-                
-                $isPasswordCorrect = false;
-
-                // TRƯỜNG HỢP 1: Tài khoản Resident (Hash mới - Bcrypt)
-                // Dấu hiệu: Trong DB mật khẩu bắt đầu bằng $2y$...
-                if (password_verify($data['password'], $user->password)) {
-                    $isPasswordCorrect = true;
-                } 
-                
-                // TRƯỜNG HỢP 2: Tài khoản cũ Admin/Manager (MD5 + Salt)
-                // Dấu hiệu: Có salt trong DB
-                elseif (!empty($user->salt) && md5($data['password'] . $user->salt) == $user->password) {
-                    $isPasswordCorrect = true;
-                    
-                    // (Tùy chọn) Cập nhật lên bảo mật mới để lần sau đăng nhập nhanh hơn
-                    $newHash = password_hash($data['password'], PASSWORD_DEFAULT);
-                    // $this->userModel->updatePassword($user->id, $newHash); 
-                }
-
-                if ($isPasswordCorrect) {
-                    // Đăng nhập thành công -> Tạo Session
-                    $this->createUserSession($user);
+            if ($data['email_err'] === '' && $data['password_err'] === '') {
+                $keys = LoginThrottleModels::loginKeys($data['email']);
+                if (!$this->throttle->attempt($keys)) {
+                    http_response_code(429);
+                    $data['login_err'] = self::LOGIN_THROTTLED;
+                } elseif ($user = $this->authenticate($data['email'], $password)) {
+                    $this->throttle->succeeded($keys);
+                    Session::login($user);
+                    $this->redirect($user->must_change_password ? '/users/change_password' : '/dashboard');
                 } else {
-                    $data['password_err'] = 'Mật khẩu không đúng';
-                    $this->view('users/login', $data);
+                    $data['login_err'] = self::LOGIN_FAILED;
                 }
-
-            } else {
-                $this->view('users/login', $data);
             }
-
-        } else {
-            // Init data cho GET request
-            $data = [
-                'email' => '',
-                'password' => '',
-                'email_err' => '',
-                'password_err' => ''
-            ];
-            $this->view('users/login', $data);
         }
+        $this->view('users/login', $data);
     }
 
-    private function createUserSession($user) {
-        $_SESSION['user_id'] = $user->id;
-        $_SESSION['user_email'] = $user->email;
-        $_SESSION['user_name'] = $user->fullname;
-        $_SESSION['role'] = $user->role;
-        $_SESSION['user_avatar'] = $user->avatar;
-        
-        $this->redirectBasedOnRole($user->role);
-    }
-
-    private function redirectBasedOnRole($role) {
-        // [QUAN TRỌNG] Tất cả đều đưa về Dashboard chung
-        // DashboardControllers sẽ chịu trách nhiệm phân luồng (Admin, Manager hay Resident)
-        header('location: ' . URLROOT . '/dashboard');
+    /** The account after any hash upgrade, or null. */
+    private function authenticate($email, $password) {
+        $user = $this->userModel->findLoginAccount($email);
+        if (!$user || $user->reset_required || ($user->must_change_password && $user->temp_expired)) {
+            PasswordHelper::dummyVerify($password);
+            return null;
+        }
+        $type = PasswordHelper::verify($password, $user->password, $user->salt);
+        if ($type === false) {
+            if (PasswordHelper::classify($user->password, $user->salt) !== 'modern') PasswordHelper::dummyVerify($password);
+            return null;
+        }
+        // Legacy MD5: store a modern hash now and require a new password.
+        if ($type === 'legacy' || PasswordHelper::needsRehash($user->password)) {
+            if (strlen($password) <= PasswordHelper::BCRYPT_MAX_BYTES || PasswordHelper::algorithm() !== PASSWORD_BCRYPT) {
+                $this->userModel->upgradeHash($user->id, $user->password, $password, $type === 'legacy');
+            } elseif ($type === 'legacy') {
+                $this->userModel->requirePasswordChange($user->id); // bcrypt fallback cannot store it
+            }
+            $user = $this->userModel->getUserById($user->id);
+        }
+        return $user;
     }
 
     public function logout() {
-        unset($_SESSION['user_id']);
-        unset($_SESSION['user_email']);
-        unset($_SESSION['user_name']);
-        unset($_SESSION['role']);
-        unset($_SESSION['user_avatar']);
-        session_destroy();
-        header('location: ' . URLROOT . '/users/login');
+        $this->requirePost();
+        // Nothing to protect once the session has expired; a logged-in user must send a valid token.
+        if (Auth::user()) Csrf::validate();
+        Session::destroy();
+        $this->redirect('/users/login');
     }
 
     // ... (Giữ nguyên phần Profile và Change Password của bạn ở dưới) ...
@@ -112,6 +83,11 @@ class UsersControllers extends Controller {
             $fullname = trim($_POST['fullname']);
             $phone = trim($_POST['phone']);
             $avatarPath = null;
+
+            if ($this->userModel->identifierTaken($phone, '', $user_id)) {
+                flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
+                $this->redirect('/users/profile');
+            }
 
             if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === 0) {
                 $allowed = ['jpg', 'jpeg', 'png', 'gif'];
@@ -129,11 +105,17 @@ class UsersControllers extends Controller {
                 }
             }
 
-            if ($this->userModel->updateProfile($user_id, $fullname, $phone, $avatarPath)) {
+            try {
+                $saved = $this->userModel->updateProfile($user_id, $fullname, $phone, $avatarPath);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', 'Lỗi: số điện thoại đã được dùng cho tài khoản khác.', 'error');
+                $this->redirect('/users/profile');
+            }
+            if ($saved) {
                 $_SESSION['user_name'] = $fullname;
                 flash('msg_flash', 'Cập nhật hồ sơ thành công!', 'success');
-                header('location: ' . URLROOT . '/users/profile');
-                exit;
+                $this->redirect('/users/profile');
             } else {
                 flash('msg_flash', 'Có lỗi xảy ra', 'error');
             }
@@ -143,55 +125,60 @@ class UsersControllers extends Controller {
         $this->view('users/profile', $data);
     }
 
+    /** Only ever changes the account of the current session; no user id is read from the request. */
     public function change_password() {
-        $user_id = Auth::requireLogin()->id;
+        $current = Auth::requireLogin();
+        $forced = (bool)$current->must_change_password;
+        $back = $forced ? '/users/change_password' : '/users/profile';
 
-        if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-            $data = [
-                'id' => $user_id,
-                'current_password' => trim($_POST['current_password']),
-                'new_password' => trim($_POST['new_password']),
-                'confirm_password' => trim($_POST['confirm_password'])
-            ];
-
-            if ($data['new_password'] != $data['confirm_password']) {
-                flash('msg_flash', 'Mật khẩu xác nhận không khớp.', 'error');
-                header('location: ' . URLROOT . '/users/profile');
-                exit;
-            }
-
-            if (strlen($data['new_password']) < 6) {
-                flash('msg_flash', 'Mật khẩu mới phải có ít nhất 6 ký tự.', 'error');
-                header('location: ' . URLROOT . '/users/profile');
-                exit;
-            }
-
-            $currentUser = $this->userModel->getUserById($data['id']);
-
-            // Kiểm tra mật khẩu cũ (Hỗ trợ cả 2 loại)
-            $checkOldPass = false;
-            if (password_verify($data['current_password'], $currentUser->password)) {
-                $checkOldPass = true;
-            } elseif (!empty($currentUser->salt) && md5($data['current_password'] . $currentUser->salt) == $currentUser->password) {
-                $checkOldPass = true;
-            }
-
-            if ($checkOldPass) {
-                // Luôn lưu mật khẩu mới bằng Bcrypt
-                $new_password_hash = password_hash($data['new_password'], PASSWORD_DEFAULT);
-
-                if ($this->userModel->updatePassword($data['id'], $new_password_hash)) {
-                    flash('msg_flash', 'Đổi mật khẩu thành công!');
-                } else {
-                    flash('msg_flash', 'Có lỗi xảy ra.', 'error');
-                }
-            } else {
-                flash('msg_flash', 'Mật khẩu hiện tại không đúng.', 'error');
-            }
-            header('location: ' . URLROOT . '/users/profile');
-        } else {
-            header('location: ' . URLROOT . '/users/profile');
+        if ($_SERVER['REQUEST_METHOD'] != 'POST') {
+            if (!$forced) $this->redirect('/users/profile');
+            $this->view('users/change_password');
+            return;
         }
+        Csrf::validate();
+        $old = $this->post('current_password');
+        $new = $this->post('new_password');
+        $confirm = $this->post('confirm_password');
+        $user = $this->userModel->getUserById($current->id);
+        $keys = ['pw' => (string)$current->id];
+
+        if (!$this->throttle->attempt($keys)) {
+            http_response_code(429);
+            $error = self::LOGIN_THROTTLED;
+        } elseif (PasswordHelper::verify($old, $user->password, $user->salt) === false) {
+            $error = 'Mật khẩu hiện tại không đúng.';
+        } else {
+            $this->throttle->succeeded($keys);
+            if ($new !== $confirm) {
+                $error = 'Mật khẩu xác nhận không khớp.';
+            } elseif ($new === $old) {
+                $error = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+            } else {
+                $error = PasswordHelper::policyError($new,
+                    [explode('@', (string)$user->email)[0], (string)$user->phone, (string)$user->fullname]);
+            }
+        }
+
+        if ($error !== null) {
+            flash('msg_flash', $error, 'error');
+            if (http_response_code() === 429) {
+                $this->view('users/change_password');
+                return;
+            }
+            $this->redirect($back);
+        }
+
+        $this->userModel->changePassword($user->id, $new);
+        Session::login($this->userModel->getUserById($user->id)); // new id; other sessions are now invalid
+        flash('msg_flash', 'Đổi mật khẩu thành công!');
+        $this->redirect($forced ? '/dashboard' : '/users/profile');
     }
+
+    private function post($name) {
+        $value = $_POST[$name] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
 }
 ?>

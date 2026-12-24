@@ -1,6 +1,5 @@
 -- FAKE demo data for apartment_test only. Safe to reload.
--- Run through scripts/seed-db.ps1, which sets @demo_password.
--- Passwords use the legacy md5(password + salt) scheme for BASELINE TESTING ONLY (to be fixed in P0).
+-- Run through scripts/seed-db.ps1, which sets one @hash_<account> per account (modern hashes).
 SET NAMES utf8mb4;
 
 DELIMITER //
@@ -8,8 +7,9 @@ BEGIN NOT ATOMIC
   IF DATABASE() <> 'apartment_test' OR @@port <> 3307 OR @@datadir NOT LIKE '%mariadb-test%' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Refusing to seed: not the test database';
   END IF;
-  IF @demo_password IS NULL OR @demo_password = '' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Refusing to seed: @demo_password is not set';
+  IF @hash_admin IS NULL OR @hash_manager_a IS NULL OR @hash_manager_b IS NULL
+     OR @hash_resident1 IS NULL OR @hash_resident2 IS NULL OR @hash_resident3 IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Refusing to seed: password hashes are not set';
   END IF;
 END //
 DELIMITER ;
@@ -31,17 +31,18 @@ DELETE FROM manager_assignments;
 DELETE FROM building_managers;
 DELETE FROM buildings;
 DELETE FROM users;
+DELETE FROM login_throttle;
 
 SET @m  = DATE_FORMAT(CURDATE(), '%Y-%m');
 SET @pm = DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m');
 
-INSERT INTO users (id, fullname, email, phone, password, salt, role, avatar) VALUES
-(1, 'Demo Admin',        'admin@example.test',     '0000000001', MD5(CONCAT(@demo_password,'demo_s1')), 'demo_s1', 'admin',    'default_user.png'),
-(2, 'Demo Manager A',    'manager.a@example.test', '0000000002', MD5(CONCAT(@demo_password,'demo_s2')), 'demo_s2', 'manager',  'default_user.png'),
-(3, 'Demo Manager B',    'manager.b@example.test', '0000000003', MD5(CONCAT(@demo_password,'demo_s3')), 'demo_s3', 'manager',  'default_user.png'),
-(4, 'Demo Resident One',   'resident1@example.test', '0000000004', MD5(CONCAT(@demo_password,'demo_s4')), 'demo_s4', 'resident', 'default_user.png'),
-(5, 'Demo Resident Two',   'resident2@example.test', '0000000005', MD5(CONCAT(@demo_password,'demo_s5')), 'demo_s5', 'resident', 'default_user.png'),
-(6, 'Demo Resident Three', 'resident3@example.test', '0000000006', MD5(CONCAT(@demo_password,'demo_s6')), 'demo_s6', 'resident', 'default_user.png');
+INSERT INTO users (id, fullname, email, phone, password, role, avatar, password_changed_at) VALUES
+(1, 'Demo Admin',        'admin@example.test',     '0000000001', @hash_admin, 'admin',    'default_user.png', NOW()),
+(2, 'Demo Manager A',    'manager.a@example.test', '0000000002', @hash_manager_a, 'manager',  'default_user.png', NOW()),
+(3, 'Demo Manager B',    'manager.b@example.test', '0000000003', @hash_manager_b, 'manager',  'default_user.png', NOW()),
+(4, 'Demo Resident One',   'resident1@example.test', '0000000004', @hash_resident1, 'resident', 'default_user.png', NOW()),
+(5, 'Demo Resident Two',   'resident2@example.test', '0000000005', @hash_resident2, 'resident', 'default_user.png', NOW()),
+(6, 'Demo Resident Three', 'resident3@example.test', '0000000006', @hash_resident3, 'resident', 'default_user.png', NOW());
 
 INSERT INTO buildings (id, name, room_prefix, address, image, total_floors, total_basements, max_motorbikes, max_cars, fee_motorbike, fee_car) VALUES
 (1, 'Demo Tower A', 'A', 'Demo address A (not real)', NULL, 2, 1, 50, 10, 100000, 1000000),

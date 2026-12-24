@@ -111,7 +111,8 @@ class ResidentsControllers extends Controller {
     }
 
     // =========================================================================
-    // [CORE LOGIC] XỬ LÝ TẠO USER (CÓ SALT) VÀ LIÊN KẾT
+    // [CORE LOGIC] TẠO HỒ SƠ MỚI. Trùng SĐT/email KHÔNG phải bằng chứng danh tính:
+    // không bao giờ tự gắn vào tài khoản hay hồ sơ sẵn có.
     // =========================================================================
     private function handleCreateOrLinkUser($building_id, $postData, $context, $apartment_id = null) {
         $fullname = trim($postData['fullname']);
@@ -126,83 +127,116 @@ class ResidentsControllers extends Controller {
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
+        if ($email !== '' && !Email::isValid($email)) {
+            flash('msg_flash', 'Email không hợp lệ', 'error');
+            $this->redirectBack($context, $building_id, $apartment_id);
+        }
+
         // Manager không được kéo cư dân của tòa khác về phạm vi của mình (kiểm tra trước khi ghi)
         $known = $this->residentModel->findResidentByPhone($phone);
         Auth::allow(!$known || Auth::residentInScope($known->id));
-        // ...và không được gắn hồ sơ mới vào tài khoản sẵn có (chưa có cơ chế xác minh)
         Auth::allow($known || Auth::isAdmin() || !$this->userModel->findUserByPhone($phone));
 
-        // BƯỚC 1: XỬ LÝ USER (LOGIN) - FIX MD5 + SALT
-        $existingUser = $this->userModel->findUserByPhone($phone);
-        $user_id = null;
-
-        if ($existingUser) {
-            $user_id = $existingUser->id;
-        } else {
-            // [FIX] Tạo Salt và Hash MD5
-            $salt = uniqid();
-            $hashedPass = md5(DEFAULT_RESIDENT_PASSWORD . $salt);
-
-            $dataUser = [
-                'name' => $fullname, 
-                'email' => $email, 
-                'phone' => $phone, 
-                'password' => $hashedPass,
-                'salt' => $salt, // Lưu salt vào DB
-                'role' => 'resident',
-                'avatar' => 'default_user.png'
-            ];
-            $user_id = $this->userModel->createUser($dataUser);
-        }
-
-        if (!$user_id) {
-            flash('msg_flash', 'Lỗi: SĐT/Email đã tồn tại hoặc lỗi hệ thống.', 'error'); 
-            $this->redirectBack($context, $building_id, $apartment_id);
-        }
-
-        // BƯỚC 2: XỬ LÝ RESIDENT INFO
-        $resident_id = null;
-        $existingResident = $this->residentModel->findResidentByPhone($phone);
-
-        if ($existingResident) {
-            $resident_id = $existingResident->id;
-            // Kiểm tra đã ở trong tòa nhà chưa
-            if ($this->residentModel->checkResidentInBuilding($resident_id, $building_id)) {
+        if ($known) {
+            if ($this->residentModel->checkResidentInBuilding($known->id, $building_id)) {
                 flash('msg_flash', 'Cư dân này đã có trong danh sách tòa nhà rồi!', 'warning');
                 $this->redirectBack($context, $building_id, $apartment_id);
             }
-        } else {
-            $dataResident = [
-                'user_id' => $user_id,
+            if (!Auth::canControlResident($known->id)) {
+                flash('msg_flash', 'Hồ sơ này còn liên quan tòa nhà ngoài phạm vi của bạn. Vui lòng liên hệ Admin.', 'error');
+                $this->redirectBack($context, $building_id, $apartment_id);
+            }
+            // Người thao tác phải chọn rõ ràng hồ sơ sẵn có; chưa ghi gì ở bước này.
+            $this->view('residents/confirm_link', ['resident' => $known,
+                'building' => Auth::requireBuilding($building_id), 'apartment_id' => $apartment_id]);
+            exit;
+        }
+
+        if ($this->userModel->identifierTaken($phone, $email) || $this->residentModel->identifierTaken(null, $email)) {
+            error_log("Identity conflict while adding a resident to building $building_id by user " . Auth::user()->id);
+            flash('msg_flash', 'SĐT hoặc email đã thuộc tài khoản/hồ sơ khác: cần Admin xác minh thủ công. Chưa tạo gì.', 'error');
+            $this->redirectBack($context, $building_id, $apartment_id);
+        }
+
+        try {
+            $account = $this->createResidentRecord([
                 'fullname' => $fullname, 'phone' => $phone, 'id_card' => $id_card,
                 'email' => $email, 'dob' => $dob, 'gender' => $gender
-            ];
-            $resident_id = $this->residentModel->addResident($dataResident);
-        }
-
-        if (!$resident_id) {
-            flash('msg_flash', 'Lỗi không tạo được hồ sơ Resident.', 'error');
+            ], $building_id, $context == 'assign' ? $apartment_id : null);
+        } catch (PDOException $e) {
+            error_log('Resident not created, SQLSTATE ' . $e->getCode());
+            flash('msg_flash', 'Lỗi: không tạo được cư dân (CCCD, SĐT hoặc email bị trùng, hoặc dữ liệu không hợp lệ).', 'error');
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
-        // BƯỚC 3: LIÊN KẾT VÀO TÒA NHÀ
-        if ($this->residentModel->linkResidentToBuilding($resident_id, $building_id)) {
-            
-            if ($context == 'assign' && $apartment_id) {
-                // Nếu đang gán phòng -> Gán luôn
-                $this->apartmentModel->assignResident($apartment_id, $resident_id);
-                flash('msg_flash', 'Thành công! Đã tạo và thêm vào phòng.', 'success');
-                header('location: ' . URLROOT . '/apartments?building_id=' . $building_id);
-            } else {
-                // Nếu chỉ Add vào danh sách
-                flash('msg_flash', 'Thêm cư dân thành công!', 'success');
-                header('location: ' . URLROOT . '/residents?building_id=' . $building_id);
+        $back = $context == 'assign' && $apartment_id
+            ? '/apartments?building_id=' . $building_id : '/residents?building_id=' . $building_id;
+        if ($account['password'] !== null) $this->showCredentials([$account], URLROOT . $back);
+        flash('msg_flash', 'Thêm cư dân thành công! Tài khoản đăng nhập chưa được kích hoạt (Admin cấp mật khẩu).', 'success');
+        $this->redirect($back);
+    }
+
+    /** Account, resident, building link and room in one transaction. Only an admin receives a credential. */
+    private function createResidentRecord(array $data, $building_id, $apartment_id) {
+        return Database::transaction(function () use ($data, $building_id, $apartment_id) {
+            $account = $this->userModel->createAccount($data['fullname'], $data['email'], $data['phone'], Auth::RESIDENT, Auth::isAdmin());
+            $resident_id = $this->residentModel->addResident(['user_id' => $account['id']] + $data);
+            if ($building_id) $this->residentModel->linkResidentToBuilding($resident_id, $building_id);
+            if ($apartment_id) $this->apartmentModel->assignResident($apartment_id, $resident_id);
+            return $account;
+        });
+    }
+
+    /** Explicit, server-checked link of an existing resident profile to a building. */
+    public function link_building() {
+        $this->requirePost();
+        Csrf::validate();
+        $resident_id = (int)Auth::requireResidentControl($_POST['resident_id'] ?? null)->id;
+        $building_id = (int)Auth::requireBuilding($_POST['building_id'] ?? null)->id;
+        $apartment_id = null;
+        if (!empty($_POST['apartment_id'])) {
+            $room = Auth::requireApartment($_POST['apartment_id']);
+            Auth::allow((int)$room->building_id === $building_id);
+            $apartment_id = (int)$room->id;
+        }
+        Database::transaction(function () use ($resident_id, $building_id, $apartment_id) {
+            $this->residentModel->linkResidentToBuilding($resident_id, $building_id);
+            if ($apartment_id) $this->apartmentModel->assignResident($apartment_id, $resident_id);
+        });
+        flash('msg_flash', 'Đã liên kết cư dân vào tòa nhà.', 'success');
+        $this->redirect($apartment_id ? '/apartments?building_id=' . $building_id : '/residents?building_id=' . $building_id);
+    }
+
+    /** Admin issues a temporary password to the account of a resident (first activation or reset). */
+    public function reset_account($resident_id) {
+        Auth::requireRole(Auth::ADMIN);
+        $resident = Auth::requireResident($resident_id);
+        $this->requirePost();
+        Csrf::validate();
+        $back = '/residents/edit/' . (int)$resident->id;
+
+        $user = $resident->user_id ? $this->userModel->getUserById($resident->user_id) : false;
+        if (!$user || $user->role !== Auth::RESIDENT) {
+            error_log('Resident ' . (int)$resident->id . ' has no resident account; manual verification needed');
+            flash('msg_flash', 'Hồ sơ không gắn với tài khoản cư dân: cần xác minh thủ công.', 'error');
+            $this->redirect($back);
+        }
+        $email = $user->email ?: Email::normalize($resident->email);
+        if (!Email::isValid($email) || $this->userModel->identifierTaken(null, $email, $user->id)) {
+            flash('msg_flash', 'Lỗi: tài khoản cần một email đăng nhập hợp lệ và không trùng.', 'error');
+            $this->redirect($back);
+        }
+        if (!$user->email) {
+            try {
+                $this->userModel->setEmail($user->id, $email);
+            } catch (PDOException $e) {
+                if (!Database::isDuplicate($e)) throw $e;
+                flash('msg_flash', 'Lỗi: email đã thuộc tài khoản khác.', 'error');
+                $this->redirect($back);
             }
-            exit;
-        } else {
-            flash('msg_flash', 'Lỗi khi liên kết cư dân vào tòa nhà.', 'error');
-            $this->redirectBack($context, $building_id, $apartment_id);
         }
+        $password = $this->userModel->issueTemporaryPassword($user->id);
+        $this->showCredentials([['fullname' => $user->fullname, 'email' => $email, 'password' => $password]], URLROOT . $back);
     }
 
     private function redirectBack($context, $building_id, $apartment_id) {
@@ -284,6 +318,8 @@ class ResidentsControllers extends Controller {
                 fgetcsv($handle); // Bỏ tiêu đề
                 $countSuccess = 0;
                 $countSkipped = 0;
+                $countFailed = 0;
+                $issued = [];
 
                 while (($row = fgetcsv($handle)) !== FALSE) {
                     if (array_filter($row) == []) continue;
@@ -301,63 +337,46 @@ class ResidentsControllers extends Controller {
 
                     // Cư dân thuộc tòa ngoài phạm vi: bỏ qua, không ghi gì
                     $known = $this->residentModel->findResidentByPhone($raw_phone);
-                    if ($known && !Auth::residentInScope($known->id)) { $countSkipped++; continue; }
-                    // Manager không được gắn hồ sơ mới vào tài khoản sẵn có (theo SĐT hoặc email)
-                    if (!$known && !Auth::isAdmin() && ($this->userModel->findUserByPhone($raw_phone)
-                            || (!empty($email) && $this->userModel->findUserByEmail($email)))) { $countSkipped++; continue; }
-
-                    // --- A. TẠO USER (MD5 + SALT) ---
-                    $user_id = null;
-                    $existPhone = $this->userModel->findUserByPhone($raw_phone);
-                    
-                    if ($existPhone) {
-                        $user_id = $existPhone->id;
-                    } 
-                    elseif (!empty($email) && $this->userModel->findUserByEmail($email)) {
-                         $existEmail = $this->userModel->findUserByEmail($email);
-                         $user_id = $existEmail->id;
-                    } 
-                    else {
-                        $salt = uniqid();
-                        $dataUser = [
-                            'name' => $fullname, 'email' => $email, 'phone' => $raw_phone,
-                            'password' => md5(DEFAULT_RESIDENT_PASSWORD . $salt), // FIX SALT
-                            'salt' => $salt,
-                            'role' => 'resident', 'avatar' => 'default_user.png'
-                        ];
-                        $user_id = $this->userModel->createUser($dataUser);
-                    }
-
-                    if (!$user_id) continue;
-
-                    // --- B. TẠO RESIDENT ---
-                    $resident_id = null;
-                    $existRes = $this->residentModel->findResidentByPhone($raw_phone);
-                    if ($existRes) {
-                        $resident_id = $existRes->id;
-                    } else {
-                        $resData = [
-                            'user_id' => $user_id, 'fullname' => $fullname, 'phone' => $raw_phone,
-                            'id_card' => $id_card, 'email' => $email, 'dob' => $dob, 'gender' => $gender
-                        ];
-                        $resident_id = $this->residentModel->addResident($resData);
-                    }
-
-                    // --- C. LIÊN KẾT TÒA NHÀ ---
-                    if ($resident_id && !empty($target_building_id)) {
-                        $this->residentModel->linkResidentToBuilding($resident_id, $target_building_id);
-                        $countSuccess++;
-                        
-                        // Nếu là import từ trang gán phòng, gán luôn
-                        if(isset($return_room)) {
-                            $this->apartmentModel->assignResident($return_room, $resident_id);
+                    if ($known) {
+                        // Hồ sơ sẵn có: không tự liên kết sang tòa khác
+                        if (Auth::residentInScope($known->id) && !empty($target_building_id)
+                                && $this->residentModel->checkResidentInBuilding($known->id, $target_building_id)) {
+                            if (isset($return_room)) $this->apartmentModel->assignResident($return_room, $known->id);
+                            $countSuccess++;
+                        } else {
+                            $countSkipped++;
                         }
+                        continue;
+                    }
+                    // Trùng SĐT/email với tài khoản hoặc hồ sơ khác: cần xác minh thủ công
+                    if ($this->userModel->identifierTaken($raw_phone, $email) || $this->residentModel->identifierTaken(null, $email)) {
+                        error_log('Identity conflict in resident import: a row was skipped, user ' . Auth::user()->id);
+                        $countSkipped++;
+                        continue;
+                    }
+
+                    if ($email !== '' && !Email::isValid($email)) {
+                        $countFailed++;
+                        continue;
+                    }
+
+                    try {
+                        $account = $this->createResidentRecord([
+                            'fullname' => $fullname, 'phone' => $raw_phone, 'id_card' => $id_card,
+                            'email' => $email, 'dob' => $dob, 'gender' => $gender
+                        ], $target_building_id ?: null, $return_room ?? null);
+                        if ($account['password'] !== null) $issued[] = $account;
+                        $countSuccess++;
+                    } catch (PDOException $e) {
+                        error_log('Import row not created, SQLSTATE ' . $e->getCode());
+                        $countFailed++;
                     }
                 }
                 fclose($handle);
-                $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi hoặc đã có tài khoản)." : '';
+                $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi, đã có hồ sơ/tài khoản)." : '';
+                if ($countFailed) $note .= " $countFailed dòng lỗi dữ liệu, không tạo.";
+                if ($issued) $this->showCredentials($issued, $redirect_url, "Import thành công $countSuccess cư dân." . $note);
                 flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
-
             } catch (Exception $e) {
                 flash('msg_flash', 'Lỗi: ' . $e->getMessage(), 'error');
             }
@@ -549,6 +568,15 @@ class ResidentsControllers extends Controller {
                 'id_card' => trim($_POST['id_card']), 'email' => trim($_POST['email']),
                 'dob' => $_POST['dob'], 'gender' => $_POST['gender']
             ];
+            // Đổi SĐT/email sang của người khác: từ chối
+            $newPhone = $dataRes['phone'] !== $resident->phone ? $dataRes['phone'] : null;
+            $newEmail = $dataRes['email'] !== (string)$resident->email ? $dataRes['email'] : '';
+            if (($newEmail !== '' && !Email::isValid($newEmail))
+                    || $this->userModel->identifierTaken($newPhone, $newEmail, (int)$resident->user_id)
+                    || $this->residentModel->identifierTaken($newPhone, $newEmail, $id)) {
+                flash('msg_flash', 'Lỗi: email không hợp lệ, hoặc SĐT/email đã thuộc tài khoản/hồ sơ khác.', 'error');
+                $this->redirect('/residents/edit/' . $id);
+            }
             $this->residentModel->updateResident($dataRes);
 
             // Xử lý xe (logic cũ)

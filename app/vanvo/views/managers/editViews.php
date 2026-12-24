@@ -31,6 +31,11 @@
                 <i class="fas fa-trash"></i> Xóa Manager này
             </button>
         </form>
+        <form action="<?php echo URLROOT; ?>/managers/reset_password/<?php echo $data['manager']->id; ?>" method="post"
+              onsubmit="return confirm('Cấp mật khẩu tạm thời mới? Mật khẩu cũ sẽ hết hiệu lực.');">
+            <?php Csrf::field(); ?>
+            <button type="submit" class="btn2"><i class="fas fa-key"></i> Cấp mật khẩu tạm</button>
+        </form>
     </div>
 
     <form action="<?php echo URLROOT; ?>/managers/update/<?php echo $data['manager']->id; ?>" method="post" enctype="multipart/form-data">

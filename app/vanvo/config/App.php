@@ -11,10 +11,11 @@ class App {
         'admin'      => ['dashboard'],
         'apartments' => ['index', 'add_bulk', 'edit', 'basement', 'dashboard'],
         'buildings'  => ['index', 'add', 'edit', 'delete'],
-        'managers'   => ['index', 'assign', 'import', 'add', 'edit', 'update', 'delete'],
+        'managers'   => ['index', 'assign', 'import', 'add', 'edit', 'update', 'delete', 'reset_password'],
         'residents'  => ['index', 'assign', 'assign_direct', 'add', 'import_view', 'download_sample', 'import',
                          'detail', 'confirm_payment', 'save_utility', 'save_services', 'save_management',
-                         'edit', 'delete', 'unassign', 'add_vehicle', 'delete_vehicle', 'get_vehicles_json'],
+                         'edit', 'delete', 'unassign', 'add_vehicle', 'delete_vehicle', 'get_vehicles_json',
+                         'reset_account', 'link_building'],
         'services'   => ['index', 'add', 'update', 'delete'],
     ];
 
@@ -34,6 +35,12 @@ class App {
             Auth::deny(404);
         }
         Auth::$expectsJson = ($controller === 'residents' && $method === 'get_vehicles_json');
+
+        $user = Auth::user();
+        if ($user && $user->must_change_password
+            && !($controller === 'users' && in_array($method, ['change_password', 'logout'], true))) {
+            Auth::denyPendingPasswordChange();
+        }
 
         $class = ucfirst($controller) . 'Controllers';
         require_once APPROOT . '/controllers/' . $class . '.php';

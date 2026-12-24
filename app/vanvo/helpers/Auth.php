@@ -23,24 +23,48 @@ class Auth {
 
     // ---------------------------------------------------------------- identity
 
-    /** Current user (id, role) or null. A session without a valid user or role is destroyed. */
+    /**
+     * Current user (id, role, must_change_password) or null. A session whose account is gone, needs a reset,
+     * has an expired temporary password or an older auth_version is emptied.
+     */
     public static function user() {
         if (self::$loaded) return self::$user;
         self::$loaded = true;
 
         $id = self::id($_SESSION['user_id'] ?? null);
         if ($id !== null) {
-            $row = self::one('SELECT id, role FROM users WHERE id = :id', [':id' => $id]);
-            if ($row && in_array($row->role, [self::ADMIN, self::MANAGER, self::RESIDENT], true)) {
+            $row = self::one('SELECT id, role, auth_version, reset_required, must_change_password,
+                                     (temp_password_expires_at IS NOT NULL AND temp_password_expires_at <= NOW()) AS temp_expired
+                              FROM users WHERE id = :id', [':id' => $id]);
+            if ($row && in_array($row->role, [self::ADMIN, self::MANAGER, self::RESIDENT], true)
+                && (int)$row->auth_version === (int)($_SESSION['auth_version'] ?? 0)
+                && !$row->reset_required && !($row->must_change_password && $row->temp_expired)) {
                 $_SESSION['role'] = $row->role; // views still read the session
                 return self::$user = $row;
             }
         }
         if (isset($_SESSION['user_id']) || isset($_SESSION['role'])) {
-            $_SESSION = [];
-            session_destroy();
+            Session::reset();
         }
         return self::$user = null;
+    }
+
+    /** While a password change is pending the router allows only that page and logout. */
+    public static function denyPendingPasswordChange() {
+        if (self::wantsJson()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => 'Bạn phải đổi mật khẩu trước khi tiếp tục.'], JSON_UNESCAPED_UNICODE);
+        } else {
+            header('location: ' . URLROOT . '/users/change_password');
+        }
+        exit;
+    }
+
+    private static function wantsJson() {
+        return self::$expectsJson
+            || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+            || strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
     }
 
     public static function isAdmin() {
@@ -144,6 +168,12 @@ class Auth {
         return $row;
     }
 
+    /** Same rule as requireResidentControl, without ending the request. */
+    public static function canControlResident($id) {
+        return self::isAdmin()
+            || (self::residentInScope($id) && !array_diff(self::residentAllBuildingIds($id), self::managedBuildingIds()));
+    }
+
     /**
      * Changing or deleting the shared resident record affects every building of that resident,
      * so a manager needs a linked building and no record pointing outside the assigned buildings.
@@ -189,9 +219,7 @@ class Auth {
      * 403: logged in without permission. 404: unknown route or object.
      */
     public static function deny($status) {
-        $json = self::$expectsJson
-            || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
-            || strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
+        $json = self::wantsJson();
         $messages = [401 => 'Bạn cần đăng nhập.', 403 => 'Bạn không có quyền thực hiện thao tác này.', 404 => 'Không tìm thấy trang hoặc dữ liệu.'];
         $message = $messages[$status];
 

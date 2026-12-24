@@ -49,9 +49,12 @@
                     <span style="margin-right: 15px;">
                         Xin chào, <b><?php echo $_SESSION['user_name']; ?></b>
                     </span>
-                    <a href="<?php echo URLROOT; ?>/users/logout" title="Đăng xuất" style="color: #FFEBEE; padding: 0;">
-                        <i class="fas fa-sign-out-alt"></i>
-                    </a>
+                    <form action="<?php echo URLROOT; ?>/users/logout" method="post" style="display:inline; margin:0;">
+                        <?php Csrf::field(); ?>
+                        <button type="submit" title="Đăng xuất" style="color:#FFEBEE; background:none; border:none; padding:0; width:auto; cursor:pointer;">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </form>
                 </div>
 
             <?php else: ?>

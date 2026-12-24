@@ -50,7 +50,7 @@
                 </div>
 
                 <div style="margin-top: 10px; font-size: 0.9em; color: #666; background: #FFF8E1; padding: 10px; border-radius: 5px;">
-                    <i class="fas fa-info-circle"></i> <b>Lưu ý:</b> Mật khẩu ban đầu của tài khoản mới do quản trị hệ thống cấu hình.
+                    <i class="fas fa-info-circle"></i> <b>Lưu ý:</b> Mật khẩu tạm thời được tạo ngẫu nhiên, chỉ hiển thị một lần sau khi tạo.
                 </div>
 
                 <div class="form-group" style="margin-top: 20px;">
