@@ -2,7 +2,7 @@
 require_once __DIR__ . '/BillingPeriod.php';
 
 /**
- * The only place that computes a bill and records a payment (see docs/BILLING_LOGIC.md).
+ * The only place that computes, issues and collects a bill (see docs/BILLING_LOGIC.md).
  * Everything is read from the database; amounts are whole VND held in integers.
  * A missing or invalid source value is a "problem": the total is then unknown, never assumed to be 0.
  */
@@ -11,6 +11,8 @@ class BillingService {
     const TIER2_M3_PER_PERSON = 2;
     const MAX_TOTAL = 2147483647;      // bills.total_money is INT
     const MAX_METER = 10000000;
+    const MONTHLY_UNIT = 'tháng';
+    const ITEMS = ['rent', 'water', 'vehicle', 'service', 'management'];
 
     private $db;
 
@@ -74,6 +76,35 @@ class BillingService {
         return $rows[0] ?? null;
     }
 
+    /**
+     * none: no bill row. paid. issued: computed here and waiting for payment.
+     * unverified: an unpaid row without a trustworthy calculation (made before invoices were issued, or altered).
+     */
+    public static function state($bill) {
+        if (!$bill) return 'none';
+        if ((int)$bill->status === 1) return 'paid';
+        return (int)$bill->status === 0 && $bill->issued_at !== null && self::snapshot($bill) !== null ? 'issued' : 'unverified';
+    }
+
+    /** The stored calculation of a bill, or null when there is none or it does not add up to the bill. */
+    public static function snapshot($bill) {
+        $data = is_string($bill->calculation_snapshot ?? null) ? json_decode($bill->calculation_snapshot, true) : null;
+        if (!is_array($data) || ($data['period'] ?? null) !== $bill->month || !is_array($data['items'] ?? null)) return null;
+        $sum = 0;
+        foreach (self::ITEMS as $item) {
+            $amount = $data['items'][$item] ?? null;
+            if (!is_int($amount) || $amount < 0) return null;
+            $sum += $amount;
+        }
+        return $sum === ($data['total'] ?? null) && $sum === (int)$bill->total_money ? $data : null;
+    }
+
+    /** Bills of earlier periods of an apartment, newest first. */
+    public function earlierBills($apartmentId, $period) {
+        return $this->all('SELECT * FROM bills WHERE room_id = :room AND month < :month ORDER BY month DESC',
+            [':room' => $apartmentId, ':month' => $period]);
+    }
+
     public function findBill($apartmentId, $period, $lock = false) {
         return $this->one('SELECT * FROM bills WHERE room_id = :room AND month = :month' . ($lock ? ' FOR UPDATE' : ''),
             [':room' => $apartmentId, ':month' => $period]);
@@ -116,7 +147,12 @@ class BillingService {
             $problem = 'Chỉ số nước không hợp lệ (chỉ số mới nhỏ hơn chỉ số cũ).';
         }
 
+        $inconsistent = $reading && $lastClosing !== null
+            && ($fromPrevious ? (int)$reading->water_old !== $lastClosing : (int)$reading->water_old < $lastClosing);
+
         return [
+            'stored_opening' => $reading ? (int)$reading->water_old : null,
+            'warning' => $inconsistent ? 'Số đầu kỳ đã lưu (' . (int)$reading->water_old . ') không khớp số cuối đã ghi trước đó (' . $lastClosing . ').' : null,
             'opening' => $opening,
             'closing' => $closing,
             'usage' => $problem === null ? $closing - $opening : null,
@@ -155,9 +191,14 @@ class BillingService {
             if ((int)$service->building_id !== (int)$room->building_id || $price === null) {
                 $problems[] = 'Dịch vụ đã đăng ký không hợp lệ: ' . $service->name;
                 $serviceFee = null;
-                break;
+            } elseif (mb_strtolower(trim((string)$service->unit), 'UTF-8') !== self::MONTHLY_UNIT) {
+                // Priced per use, per person, per m3...: the quantity is not recorded anywhere.
+                $problems[] = 'Dịch vụ “' . $service->name . '” tính theo đơn vị “' . $service->unit
+                    . '”: chưa có số lượng sử dụng nên chưa tính được phí.';
+                $serviceFee = null;
+            } elseif ($serviceFee !== null) {
+                $serviceFee += $price;
             }
-            $serviceFee += $price;
         }
 
         // Vehicles of the resident parked in this building.
@@ -217,38 +258,62 @@ class BillingService {
     }
 
     /**
-     * Records that the money of one period was collected by hand. $shownTotal is what the person confirming
-     * saw; it is only compared, the stored amount is computed here.
-     * Returns 'ok', 'paid' (already recorded), 'incomplete' or 'changed'.
+     * Fixes the bill of the current period: amounts are computed here and do not change afterwards.
+     * $shownTotal is what the person issuing saw; it is only compared.
+     * Returns 'ok', 'period', 'issued', 'paid', 'unverified', 'incomplete' or 'changed'.
      */
-    public function confirmPayment($apartmentId, $period, $shownTotal) {
+    public function issue($apartmentId, $period, $shownTotal) {
+        if ($period !== BillingPeriod::current()) return 'period';
         return Database::transaction(function () use ($apartmentId, $period, $shownTotal) {
-            // Serialises every payment and meter change of this apartment.
+            // Serialises every bill and meter change of this apartment.
             $this->lockApartment($apartmentId);
-            $bill = $this->findBill($apartmentId, $period, true);
-            if ($bill && (int)$bill->status === 1) return 'paid';
+            // An existing row is never overwritten, whatever its state.
+            $state = self::state($this->findBill($apartmentId, $period, true));
+            if ($state !== 'none') return $state;
 
             $quote = $this->quote($apartmentId, $period);
             if ($quote['total'] === null) return 'incomplete';
             if ($shownTotal !== $quote['total']) return 'changed';
 
-            $params = [':total' => $quote['total'], ':paid' => date('Y-m-d H:i:s')];
-            if ($bill) {
-                $this->run('UPDATE bills SET total_money = :total, status = 1, paid_at = :paid WHERE id = :id AND status = 0',
-                    $params + [':id' => $bill->id]);
-            } else {
-                $this->run('INSERT INTO bills (room_id, month, total_money, status, paid_at) VALUES (:room, :month, :total, 1, :paid)',
-                    $params + [':room' => $apartmentId, ':month' => $period]);
-            }
+            $snapshot = ['v' => 1, 'period' => $period, 'items' => $quote['items'], 'total' => $quote['total'],
+                'water' => ['opening' => $quote['meter']['opening'], 'closing' => $quote['meter']['closing'],
+                            'lines' => $quote['water_lines']]];
+            $this->run('INSERT INTO bills (room_id, month, total_money, issued_at, calculation_snapshot, status)
+                        VALUES (:room, :month, :total, :issued, :snapshot, 0)',
+                [':room' => $apartmentId, ':month' => $period, ':total' => $quote['total'], ':issued' => date('Y-m-d H:i:s'),
+                 ':snapshot' => json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             return 'ok';
         });
     }
 
+    /**
+     * Records that the money of an issued bill (this period or an earlier one) was collected by hand.
+     * The stored total is what is collected: nothing is recomputed.
+     * Returns 'ok', 'period', 'none', 'paid', 'unverified' or 'changed'.
+     */
+    public function confirmPayment($apartmentId, $period, $shownTotal) {
+        if (!BillingPeriod::isValid($period) || $period > BillingPeriod::current()) return 'period';
+        return Database::transaction(function () use ($apartmentId, $period, $shownTotal) {
+            $this->lockApartment($apartmentId);
+            $bill = $this->findBill($apartmentId, $period, true);
+            $state = self::state($bill);
+            if ($state !== 'issued') return $state;
+            if ($shownTotal !== (int)$bill->total_money) return 'changed';
+
+            $this->run('UPDATE bills SET status = 1, paid_at = :paid WHERE id = :id AND status = 0',
+                [':paid' => date('Y-m-d H:i:s'), ':id' => $bill->id]);
+            return 'ok';
+        });
+    }
     private function lockApartment($apartmentId) {
         $this->one('SELECT id FROM apartments WHERE id = :id FOR UPDATE', [':id' => $apartmentId]);
     }
 
     // ------------------------------------------------------------------ meter readings
+
+    public static function locksReading($bill) {
+        return $bill && ((int)$bill->status === 1 || $bill->issued_at !== null);
+    }
 
     /**
      * Saves the water meter of one period. $opening is used only when no reading exists for the month before.
@@ -258,7 +323,7 @@ class BillingService {
         return Database::transaction(function () use ($apartmentId, $period, $closing, $opening) {
             $this->lockApartment($apartmentId);
             $bill = $this->findBill($apartmentId, $period, true);
-            if ($bill && (int)$bill->status === 1) return 'Kỳ này đã thanh toán: không thể sửa chỉ số.';
+            if (self::locksReading($bill)) return 'Hóa đơn kỳ này đã phát hành hoặc đã thanh toán: không thể sửa chỉ số.';
             if ($this->one('SELECT id FROM utility_readings WHERE apartment_id = :a AND month > :m LIMIT 1',
                     [':a' => $apartmentId, ':m' => $period])) {
                 return 'Đã có chỉ số của kỳ sau: không thể sửa kỳ này.';

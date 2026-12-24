@@ -18,7 +18,7 @@ class App {
                          'edit' => 'GET', 'update' => 'POST', 'delete' => 'POST', 'reset_password' => 'POST'],
         'residents'  => ['index' => 'GET', 'assign' => 'GET POST', 'assign_direct' => 'POST', 'add' => 'GET POST',
                          'import_view' => 'GET', 'download_sample' => 'GET', 'import' => 'POST', 'detail' => 'GET',
-                         'confirm_payment' => 'POST', 'save_utility' => 'POST', 'save_services' => 'POST',
+                         'issue_bill' => 'POST', 'confirm_payment' => 'POST', 'save_utility' => 'POST', 'save_services' => 'POST',
                          'save_management' => 'POST', 'edit' => 'GET POST', 'delete' => 'POST', 'unassign' => 'POST',
                          'add_vehicle' => 'POST', 'delete_vehicle' => 'POST', 'get_vehicles_json' => 'GET',
                          'reset_account' => 'POST', 'link_building' => 'POST'],

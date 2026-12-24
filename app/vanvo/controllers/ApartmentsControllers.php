@@ -364,7 +364,7 @@ class ApartmentsControllers extends Controller {
 
         $this->view('apartments/dashboard', [
             'room' => $quote['room'], 'period' => $period, 'quote' => $quote,
-            'paid_bill' => $bill && (int)$bill->status === 1 ? $bill : null
+            'bill' => $bill ?: null
         ]);
     }
     // Cập nhật giá quản lý cho phòng

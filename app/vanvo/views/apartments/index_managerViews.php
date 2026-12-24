@@ -179,6 +179,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                                         <i class="fas fa-pen"></i> Sửa
                                     </a>
 
+                                    <a href="<?php echo URLROOT; ?>/apartments/dashboard/<?php echo (int)$apt->id; ?>" class="btn-action btn-edit" title="Dashboard căn hộ">
+                                        <i class="fas fa-chart-pie"></i>
+                                    </a>
+
                                     <?php if($apt->status == 'available'): ?>
                                         <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($apt->id); ?>" class="btn-action btn-main btn-green">
                                             <i class="fas fa-user-plus"></i> Thêm Cư Dân

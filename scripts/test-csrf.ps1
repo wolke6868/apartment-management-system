@@ -131,9 +131,11 @@ try {
     # Water first (room 2, unpaid): a paid period is locked. The price case sends no reading.
     Test-Action 'water reading' $mgr $admin '/residents/save_utility' @{ room_id = '2'; month = $month; water_new = '30' } 'SELECT water_new FROM utility_readings WHERE id=5' '30' -PostOnly
     Test-Action 'water price' $admin $mgr '/residents/save_utility' @{ room_id = '1'; month = $month; water_new = ''; price_lv1 = '9999'; price_lv2 = '17000'; price_lv3 = '19000' } 'SELECT price_lv1 FROM utility_prices WHERE building_id=1' '9999' -PostOnly
-    # The amount the manager sees; the server computes it again before recording.
-    $shown = [regex]::Match((Get-Page $mgr '/residents/detail/2').Body, 'name="total_money" value="(\d+)"').Groups[1].Value
-    Test-Action 'confirm payment' $mgr $admin '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = $shown } 'SELECT status FROM bills WHERE id=5' '1' -PostOnly
+    # Room 2 has a legacy bill for this period in the seed: remove it, then issue and collect.
+    Sql "DELETE FROM bills WHERE id=5"
+    $shown = [regex]::Match((Get-Page $mgr '/residents/detail/2').Body, 'id="issueModal"[\s\S]*?name="total_money" value="(\d+)"').Groups[1].Value
+    Test-Action 'issue bill' $mgr $admin '/residents/issue_bill' @{ room_id = '2'; month = $month; total_money = $shown } "SELECT COUNT(*) FROM bills WHERE room_id=2 AND month='$month' AND status=0" '1' -PostOnly
+    Test-Action 'confirm payment' $mgr $admin '/residents/confirm_payment' @{ room_id = '2'; month = $month; total_money = $shown } "SELECT status FROM bills WHERE room_id=2 AND month='$month'" '1' -PostOnly
     Test-Action 'room services' $mgr $admin '/residents/save_services' @{ room_id = '1'; 'services[]' = '2' } 'SELECT GROUP_CONCAT(service_id) FROM apartment_services WHERE apartment_id=1' '2' -PostOnly
     Test-Action 'management fee' $mgr $admin '/residents/save_management' @{ room_id = '1'; management_price = '6500' } 'SELECT management_price FROM apartments WHERE id=1' '6500' -PostOnly
     Test-Action 'edit resident' $mgr $admin '/residents/edit/2' @{ fullname = 'Csrf Edited Resident'; phone = '0000000005'; id_card = 'TEST00000002'; email = 'resident2@example.test'; dob = '1991-02-02'; gender = 'Nam' } 'SELECT fullname FROM residents WHERE id=2' 'Csrf Edited Resident'

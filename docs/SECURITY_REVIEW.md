@@ -120,4 +120,6 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 | `test-billing.ps1` (mới) | 125 | 0 | |
 | `test-business-logic.ps1` (mới) | 54 | 0 | |
 
+Kết quả sau PROMPT 011B ở [BILLING_LOGIC.md](BILLING_LOGIC.md) và báo cáo nghiệm thu.
+
 Một số ca cũ dựa trên hành vi đã đổi nên được sửa: đơn giá nước theo tòa, khóa kỳ đã thu, không gán vào phòng bảo trì, số tiền do server tính.

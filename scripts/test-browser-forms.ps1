@@ -57,7 +57,8 @@ try {
     Add-Result 'manager CSV form imports' ((Val "SELECT COUNT(*) FROM users WHERE phone='0912000933'") -eq '1')
 
     Login 'manager.a@example.test'
-    foreach ($page in '/residents/assign_manager/1', '/residents/import_view?building_id=1') {
+    # Room 3 is free: an import into a room takes one profile, and only when the room can receive it.
+    foreach ($page in '/residents/assign_manager/3', '/residents/import_view?building_id=1') {
         Invoke-TestSql "DELETE FROM residents WHERE phone='0000000934'; DELETE FROM users WHERE phone='0000000934'" 'apartment_test'
         Open-Page $page
         Set-File 'input[name=file_excel]' "$Fix\residents.csv"

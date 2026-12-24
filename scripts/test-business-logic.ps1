@@ -28,7 +28,14 @@ try {
         $r = Get-Page $w '/apartments/dashboard/1'
         Check 'dashboard' "$($w.Name): room 1 opens with its real data" ($r.Status -eq 200 -and $r.Body -match 'Demo Tower A-101' -and $r.Body -match 'Demo Resident One' -and
             $r.Body -match 'Demo Gym' -and $r.Body -match '1 xe' -and $r.Body -match '3,320,000') "status $($r.Status)"
+        $list = Body $w '/apartments?building_id=1'
+        Check 'navigation' "$($w.Name): the apartment list links to every room dashboard" ($list -match '/apartments/dashboard/1"' -and $list -match '/apartments/dashboard/3"')
+        Check 'navigation' "$($w.Name): the room page links to the dashboard" ((Body $w '/residents/detail/1') -match '/apartments/dashboard/1"')
     }
+    $res = New-User 'resident' 'resident1@example.test'
+    $r = Get-Page $res '/apartments/dashboard/1'
+    Check 'navigation' 'a resident still has no access to the dashboard' ($r.Status -eq 403) "status $($r.Status)"
+    Sql "DELETE FROM bills WHERE id=5"
     $body = Body $admin '/apartments/dashboard/2'
     Check 'dashboard' 'unpaid room shows the same total as the detail page' ($body -match '4,437,900' -and (Body $admin '/residents/detail/2') -match '4,437,900')
     Check 'dashboard' 'no invented service or electricity line' ($body -notmatch 'Internet|Vệ sinh hành lang|kWh')
@@ -137,12 +144,22 @@ try {
     $null = Send-Post $mgr '/residents/assign_direct' @{ apartment_id = 70; resident_id = 90 }
     Check 'assign' 'only the chosen room changes' ((Room 70) -eq '90|rented' -and (Room 3) -eq '-|available' -and (Room 1) -eq '1|rented') "$(Room 70) $(Room 1)"
 
-    $csv = @{ Field = 'file_csv'; Name = 'list.csv'; Content = "Name,Phone,CCCD,Email,Dob,Gender`r`nTest Import One,0000000092,000000000092,,1990-01-01,Nam`r`nTest Import Two,0000000093,000000000093,,1990-01-01,Nam`r`nTest No Card,0000000094,,,1990-01-01,Nam`r`n" }
-    $null = Send-Post $mgr '/residents/import' @{ return_room = 3 } $null $csv
-    Check 'assign' 'import into a room: first row gets it, the next is created without a room' (
-        (Val 'SELECT r.fullname FROM apartments a JOIN residents r ON r.id=a.resident_id WHERE a.id=3') -eq 'Test Import One' -and (Count-Of "residents WHERE phone='0000000093'") -eq '1')
-    Check 'profile' 'import row without an ID card is not created' ((Count-Of "residents WHERE phone='0000000094'") -eq '0')
-
+    $head = 'Name,Phone,CCCD,Email,Dob,Gender'
+    function Csv-Of([string[]]$Rows) { @{ Field = 'file_csv'; Name = 'list.csv'; Content = (@($head) + $Rows -join "`r`n") + "`r`n" } }
+    $one = 'Test Import One,0000000092,000000000092,,1990-01-01,Nam'
+    $two = 'Test Import Two,0000000093,000000000093,,1990-01-01,Nam'
+    $null = Body $mgr '/residents/assign_manager/3'
+    $before = Get-Sum
+    $null = Send-Post $mgr '/residents/import' @{ return_room = 3 } $null (Csv-Of @($one, $two))
+    Check 'import' 'two profiles for one room -> refused before anything is written' ((Get-Sum) -eq $before -and (Body $mgr '/residents/assign_manager/3') -match 'chỉ được có một hồ sơ')
+    $null = Send-Post $mgr '/residents/import' @{ return_room = 1 } $null (Csv-Of @($one))
+    Check 'import' 'one profile for an occupied room -> refused, nothing written' ((Get-Sum) -eq $before)
+    $null = Send-Post $mgr '/residents/import' @{ return_room = 3 } $null (Csv-Of @($one))
+    Check 'import' 'one profile for a free room -> created and assigned' ((Val 'SELECT r.fullname FROM apartments a JOIN residents r ON r.id=a.resident_id WHERE a.id=3') -eq 'Test Import One')
+    $null = Send-Post $mgr '/residents/import' @{ return_building = 1 } $null (Csv-Of @($two, 'Test Import Three,0000000096,000000000096,,1990-01-01,Nam', 'Test No Card,0000000094,,,1990-01-01,Nam'))
+    Check 'import' 'building import takes several residents' ((Count-Of "residents WHERE phone IN ('0000000093','0000000096')") -eq '2')
+    Check 'profile' 'import row without an ID document number is not created' ((Count-Of "residents WHERE phone='0000000094'") -eq '0')
+    Check 'profile' 'forms name the field "so giay to tuy than"' ((Body $mgr '/residents/add?building_id=1') -match 'Số giấy tờ tùy thân' -and (Body $mgr '/residents/edit/1') -match 'Số giấy tờ tùy thân')
     # ------------------------------------------------------------ profile validation
     $add = '/residents/add?building_id=1'
     $cases = [ordered]@{

@@ -35,7 +35,7 @@ class ResidentInput {
                     if (!preg_match('/\A\d{9,11}\z/', $value)) return 'SĐT phải gồm 9 đến 11 chữ số.';
                     break;
                 case 'id_card':
-                    if (!preg_match('/\A[A-Za-z0-9]{6,20}\z/', $value)) return 'CCCD/CMND bắt buộc, gồm 6 đến 20 chữ số hoặc chữ cái.';
+                    if (!preg_match('/\A[A-Za-z0-9]{6,20}\z/', $value)) return 'Số giấy tờ tùy thân bắt buộc, gồm 6 đến 20 chữ số hoặc chữ cái.';
                     break;
                 case 'email':
                     if ($value !== '' && (mb_strlen($value, 'UTF-8') > 100 || !Email::isValid($value))) return 'Email không hợp lệ.';

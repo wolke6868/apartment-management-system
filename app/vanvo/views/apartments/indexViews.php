@@ -233,6 +233,10 @@
                 <i class="fas fa-pen"></i> Sửa
             </a>
 
+            <a href="<?php echo URLROOT; ?>/apartments/dashboard/<?php echo (int)$a->id; ?>" style="background: white; border: 1px solid <?php echo e($borderColor); ?>; color: <?php echo e($textColor); ?>; padding: 6px 10px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none;" title="Dashboard căn hộ">
+                <i class="fas fa-chart-pie"></i>
+            </a>
+
             <?php if($a->status == 'available'): ?>
                 <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($a->id); ?>" style="flex: 2; background: <?php echo e($borderColor); ?>; color: white; padding: 6px; text-align: center; border-radius: 6px; font-size: 0.9em; text-decoration: none; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
                     <i class="fas fa-user-plus"></i> Thêm Cư Dân

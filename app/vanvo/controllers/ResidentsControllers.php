@@ -187,7 +187,7 @@ class ResidentsControllers extends Controller {
             $this->redirectBack($context, $building_id, $apartment_id);
         } catch (PDOException $e) {
             error_log('Resident not created, SQLSTATE ' . $e->getCode());
-            flash('msg_flash', 'Lỗi: không tạo được cư dân (CCCD, SĐT hoặc email bị trùng, hoặc dữ liệu không hợp lệ).', 'error');
+            flash('msg_flash', 'Lỗi: không tạo được cư dân (số giấy tờ tùy thân, SĐT hoặc email bị trùng, hoặc dữ liệu không hợp lệ).', 'error');
             $this->redirectBack($context, $building_id, $apartment_id);
         }
 
@@ -296,7 +296,7 @@ class ResidentsControllers extends Controller {
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         $output = fopen('php://output', 'w');
         fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
-        fputcsv($output, ['Họ và Tên', 'Số điện thoại', 'CCCD/CMND', 'Email', 'Ngày sinh (YYYY-mm-dd)', 'Giới tính']);
+        fputcsv($output, ['Họ và Tên', 'Số điện thoại', 'Số giấy tờ tùy thân', 'Email', 'Ngày sinh (YYYY-mm-dd)', 'Giới tính']);
         fputcsv($output, ['Cư dân Mẫu', '0000000099', '000000000099', 'sample@example.com', '1990-01-01', 'Nam']);
         fclose($output); exit;
     }
@@ -333,11 +333,24 @@ class ResidentsControllers extends Controller {
                 header('location: ' . $redirect_url); exit;
             }
 
+            // Gán vào một phòng: phòng chỉ có một người đứng tên nên file chỉ được có một hồ sơ. Kiểm tra trước khi ghi.
+            if (isset($return_room)) {
+                if (count($rows) > 1) {
+                    flash('msg_flash', 'Lỗi: khi gán vào một căn hộ, file chỉ được có một hồ sơ. Chưa tạo gì.', 'error');
+                    header('location: ' . $redirect_url); exit;
+                }
+                $phone = $rows[0] === null ? '' : CsvHelper::phone($rows[0][1]);
+                $occupant = $phone === '' ? null : $this->residentModel->findResidentByPhone($phone);
+                if (!$this->apartmentModel->canReceiveResident($return_room, $occupant->id ?? null)) {
+                    flash('msg_flash', self::ROOM_TAKEN, 'error');
+                    header('location: ' . $redirect_url); exit;
+                }
+            }
+
             try {
                 $countSuccess = 0;
                 $countSkipped = 0;
                 $countFailed = 0;
-                $countNoRoom = 0;
                 $issued = [];
 
                 foreach ($rows as $row) {
@@ -359,7 +372,10 @@ class ResidentsControllers extends Controller {
                         // Hồ sơ sẵn có: không tự liên kết sang tòa khác
                         if (Auth::residentInScope($known->id) && !empty($target_building_id)
                                 && $this->residentModel->checkResidentInBuilding($known->id, $target_building_id)) {
-                            if (isset($return_room) && !$this->apartmentModel->assignResident($return_room, $known->id)) $countNoRoom++;
+                            if (isset($return_room) && !$this->apartmentModel->assignResident($return_room, $known->id)) {
+                                $countFailed++;
+                                continue;
+                            }
                             $countSuccess++;
                         } else {
                             $countSkipped++;
@@ -385,12 +401,8 @@ class ResidentsControllers extends Controller {
                         continue;
                     }
 
-                    // Một phòng chỉ đứng tên một người: các dòng sau vẫn được tạo nhưng không gắn phòng.
-                    $room_for_row = isset($return_room) && $this->apartmentModel->canReceiveResident($return_room)
-                        ? $return_room : null;
                     try {
-                        $account = $this->createResidentRecord($profile, $target_building_id ?: null, $room_for_row);
-                        if (isset($return_room) && $room_for_row === null) $countNoRoom++;
+                        $account = $this->createResidentRecord($profile, $target_building_id ?: null, $return_room ?? null);
                         if ($account['password'] !== null) $issued[] = $account;
                         $countSuccess++;
                     } catch (RoomTakenException $e) {
@@ -402,7 +414,6 @@ class ResidentsControllers extends Controller {
                 }
                 $note = $countSkipped ? " Bỏ qua $countSkipped dòng cần Admin xử lý (ngoài phạm vi, đã có hồ sơ/tài khoản)." : '';
                 if ($countFailed) $note .= " $countFailed dòng lỗi dữ liệu, không tạo.";
-                if ($countNoRoom) $note .= " $countNoRoom cư dân không được gắn phòng vì phòng đã có người hoặc đang bảo trì.";
                 if ($issued) $this->showCredentials($issued, $redirect_url, "Import thành công $countSuccess cư dân." . $note);
                 flash('msg_flash', "Import thành công $countSuccess cư dân." . $note, 'success');
             } catch (Exception $e) {
@@ -435,46 +446,62 @@ class ResidentsControllers extends Controller {
             'all_services' => $serviceModel->getServicesByBuilding($room->building_id),
             'registered_services' => $quote['services'],
             'period' => $period, 'quote' => $quote,
-            // A paid bill shows what was recorded; it is never recomputed with today's prices.
-            'paid_bill' => $bill && (int)$bill->status === 1 ? $bill : null
+            // An existing bill shows what was stored; it is never recomputed with today's prices.
+            'bill' => $bill ?: null, 'earlier_bills' => $billing->earlierBills($room_id, $period)
         ];
         $this->view('residents/detail_manager', $data);
     }
 
+    public function issue_bill() {
+        $this->billAction(function (BillingService $billing, $room_id, $month, $shown) {
+            return $billing->issue($room_id, $month, $shown);
+        }, [
+            'ok' => ['Đã phát hành hóa đơn.', 'success'],
+            'period' => ['Lỗi: chỉ phát hành được hóa đơn của kỳ hiện tại.', 'error'],
+            'issued' => ['Hóa đơn kỳ này đã được phát hành trước đó. Không ghi thêm.', 'warning'],
+            'paid' => ['Hóa đơn kỳ này đã thu tiền. Không ghi thêm.', 'warning'],
+            'unverified' => ['Lỗi: kỳ này đã có hóa đơn cũ cần xác minh. Không ghi đè.', 'error'],
+            'incomplete' => ['Lỗi: hóa đơn chưa đủ dữ liệu nên chưa thể phát hành.', 'error'],
+            'changed' => ['Tổng tiền đã thay đổi so với lúc hiển thị. Hãy kiểm tra rồi phát hành lại.', 'error'],
+        ]);
+    }
+
     public function confirm_payment() {
+        $this->billAction(function (BillingService $billing, $room_id, $month, $shown) {
+            return $billing->confirmPayment($room_id, $month, $shown);
+        }, [
+            'ok' => ['Thanh toán thành công!', 'success'],
+            'period' => ['Lỗi: không thu được hóa đơn của kỳ chưa tới.', 'error'],
+            'none' => ['Lỗi: kỳ này chưa phát hành hóa đơn.', 'error'],
+            'paid' => ['Hóa đơn kỳ này đã được xác nhận thu trước đó. Không ghi thêm.', 'warning'],
+            'unverified' => ['Lỗi: hóa đơn cũ cần xác minh, chưa được xác nhận thu.', 'error'],
+            'changed' => ['Số tiền không khớp hóa đơn đã phát hành. Hãy tải lại trang.', 'error'],
+        ]);
+    }
+
+    /** Shared checks of issuing and collecting a bill. total_money is only what the user saw on screen. */
+    private function billAction(callable $action, array $messages) {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room_id = (int)Auth::requireApartment($_POST['room_id'] ?? null)->id;
             $back = '/residents/detail_manager/' . $room_id;
             $month = $_POST['month'] ?? null;
-            // total_money is only what the user saw on screen; the recorded amount is computed by the service.
             $shown = Input::int($_POST['total_money'] ?? null);
             if (!BillingPeriod::isValid($month) || $shown === null) {
                 flash('msg_flash', 'Lỗi: tháng hoặc số tiền không hợp lệ.', 'error');
                 $this->redirect($back);
             }
-            if ($month !== BillingPeriod::current()) {
-                flash('msg_flash', 'Lỗi: chỉ xác nhận được hóa đơn của kỳ hiện tại. Hãy tải lại trang.', 'error');
-                $this->redirect($back);
-            }
             try {
-                $result = (new BillingService)->confirmPayment($room_id, $month, $shown);
+                $result = $action(new BillingService, $room_id, $month, $shown);
             } catch (PDOException $e) {
                 // The transaction has been rolled back.
-                if (!Database::isDuplicate($e)) error_log('Payment not recorded, SQLSTATE ' . $e->getCode());
-                $result = Database::isDuplicate($e) ? 'paid' : 'failed';
+                error_log('Bill not written, SQLSTATE ' . $e->getCode());
+                $result = 'failed';
             }
-            $messages = [
-                'ok' => ['Thanh toán thành công!', 'success'],
-                'paid' => ['Hóa đơn kỳ này đã được xác nhận thu trước đó. Không ghi thêm.', 'warning'],
-                'incomplete' => ['Lỗi: hóa đơn chưa đủ dữ liệu nên chưa thể xác nhận thu.', 'error'],
-                'failed' => ['Lỗi: không ghi nhận được thanh toán. Chưa thay đổi gì.', 'error'],
-                'changed' => ['Tổng tiền đã thay đổi so với lúc hiển thị. Hãy kiểm tra hóa đơn mới rồi xác nhận lại.', 'error'],
-            ];
+            $messages['failed'] = ['Lỗi: không ghi nhận được. Chưa thay đổi gì.', 'error'];
             flash('msg_flash', ...$messages[$result]);
             $this->redirect($back);
         }
     }
-
     public function save_utility() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $room = Auth::requireApartment($_POST['room_id'] ?? null);
@@ -595,7 +622,7 @@ class ResidentsControllers extends Controller {
                 $this->residentModel->updateResident($dataRes);
             } catch (PDOException $e) {
                 if (!Database::isDuplicate($e)) throw $e;
-                flash('msg_flash', 'Lỗi: CCCD đã thuộc hồ sơ khác. Chưa thay đổi gì.', 'error');
+                flash('msg_flash', 'Lỗi: số giấy tờ tùy thân đã thuộc hồ sơ khác. Chưa thay đổi gì.', 'error');
                 $this->redirect('/residents/edit/' . $id);
             }
 

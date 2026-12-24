@@ -11,6 +11,9 @@ $applied = @(if ($hasTable) { Invoke-TestSql 'SELECT version FROM schema_migrati
 $pending = Get-ChildItem "$Repo\database\migrations\*.sql" | Sort-Object Name | Where-Object { $applied -notcontains $_.BaseName }
 if (-not $pending) { Write-Output 'No pending migration.'; return }
 
+# Existing bill values must survive every migration.
+function Get-BillsDigest { Invoke-TestSql "SET SESSION group_concat_max_len=1000000; SELECT CONCAT(COUNT(*),':',MD5(IFNULL(GROUP_CONCAT(CONCAT_WS('|',id,room_id,month,total_money,status,IFNULL(paid_at,''),created_at) ORDER BY id SEPARATOR ';'),''))) FROM bills" $db }
+
 foreach ($m in $pending) {
     if ($m.BaseName -eq '003_unique_user_email') {
         # report conflicts by account id before anything is changed
@@ -21,9 +24,11 @@ foreach ($m in $pending) {
         }
     }
     $before = Get-UsersDigest
+    $bills = Get-BillsDigest
     Invoke-TestSqlFile $m.FullName $db | Out-Null
     $after = Get-UsersDigest
     if ($before -ne $after) { throw "users data changed by $($m.Name); restore the backup" }
-    Write-Output "Applied $($m.BaseName). users rows, hashes, salts, roles, identifiers unchanged."
+    if ($bills -ne (Get-BillsDigest)) { throw "bills data changed by $($m.Name); restore the backup" }
+    Write-Output "Applied $($m.BaseName). users rows, hashes, salts, roles, identifiers unchanged; existing bill values unchanged."
 }
 Write-Output ('Accounts needing reset: ' + (Invoke-TestSql 'SELECT COUNT(*) FROM users WHERE reset_required=1' $db) + ' of ' + (Invoke-TestSql 'SELECT COUNT(*) FROM users' $db))

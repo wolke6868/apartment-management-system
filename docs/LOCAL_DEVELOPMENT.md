@@ -194,6 +194,11 @@ Kiểm tra tài khoản mồ côi (chỉ đọc): `E:\xampp\php\php.exe scripts\
 | MariaDB test | `E:\dev\mariadb-test\mariadb-test.err`, `.runtime\logs\mysqld-console.log` |
 | Sự kiện MariaDB | Windows Event Viewer → Application, nguồn `MariaDB` |
 
+### Nâng cấp database test đã có (migration 004)
+
+Database tạo trước PROMPT 011B cần sao lưu rồi chạy `.\scripts\migrate-db.ps1`; cài mới bằng `schema.sql` đã có sẵn.
+Dữ liệu demo (`seed-db.ps1`) có hóa đơn đã phát hành (kỳ này và kỳ trước), đã thu và hóa đơn cũ cần xác minh.
+
 ## 10. Lỗi đã biết của ứng dụng (chưa sửa)
 
 Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION.md](AUTHORIZATION.md).

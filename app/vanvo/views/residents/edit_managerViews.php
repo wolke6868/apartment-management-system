@@ -155,7 +155,7 @@ $bid = Auth::id($_GET['building_id'] ?? null) ?? '';
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">CCCD / CMND <span>*</span></label>
+                        <label class="form-label">Số giấy tờ tùy thân <span>*</span></label>
                         <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                     </div>
                     <div class="form-group">

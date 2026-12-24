@@ -1,8 +1,10 @@
 # Nghiệp vụ tính hóa đơn và thu tiền
 
-Mọi phép tính hóa đơn và việc ghi nhận đã thu nằm trong `app/vanvo/services/BillingService.php`
+Mọi phép tính, phát hành và thu hóa đơn nằm trong `app/vanvo/services/BillingService.php`
 (kỳ tính tiền: `BillingPeriod.php`). Trang chi tiết phòng, dashboard căn hộ và bước xác nhận thu dùng chung
 service này. Trình duyệt không quyết định số tiền.
+
+Vòng đời: **tạm tính** → **phát hành** (cố định số tiền) → **đã thu**.
 
 Đây là ghi nhận thủ công việc đã nhận tiền, không phải cổng thanh toán.
 
@@ -15,7 +17,7 @@ service này. Trình duyệt không quyết định số tiền.
 | Tiền phòng | giá thuê của căn | `apartments.rent_price` |
 | Nước | bậc thang theo số m³ tiêu thụ (bên dưới) | `utility_readings`, `utility_prices` |
 | Gửi xe | tổng phí của từng xe: xe máy lấy `fee_motorbike`, ô tô lấy `fee_car` của hầm đang gửi | `vehicles`, `basements` |
-| Dịch vụ | tổng giá các dịch vụ đã đăng ký cho căn, mỗi dịch vụ một lần | `apartment_services`, `services.price` |
+| Dịch vụ | tổng giá các dịch vụ **đơn vị “Tháng”** đã đăng ký cho căn, mỗi dịch vụ một lần | `apartment_services`, `services.price` |
 | Phí quản lý | diện tích × đơn giá, làm tròn nửa lên đến đồng | `apartments.area`, `apartments.management_price` |
 
 Nước, với N là số người tính định mức:
@@ -47,16 +49,19 @@ Không tính: tiền điện (thu trực tiếp bởi EVN), thuế, tiền phạ
 
 ## 2. Dữ liệu thiếu hoặc sai
 
-Một nguồn thiếu hoặc âm không được coi là 0. Khoản đó hiện "—", tổng không xác định, trang liệt kê lý do và
-không cho xác nhận thu. Các trường hợp: chưa có cư dân; giá thuê, diện tích, đơn giá quản lý không hợp lệ;
-dịch vụ giá âm hoặc thuộc tòa khác; xe không thuộc hầm của tòa; chưa có hoặc sai chỉ số nước; tòa không có đơn
-giá nước; cư dân đứng tên nhiều căn trong tòa và có xe (chưa có quy tắc chia phí xe).
+Một nguồn thiếu hoặc âm không được coi là 0 và không được thay bằng giá mặc định. Tổng không xác định, trang
+liệt kê lý do và **không phát hành được hóa đơn**. Các trường hợp: chưa có cư dân; giá thuê, diện tích, đơn giá
+quản lý không hợp lệ; dịch vụ giá âm hoặc thuộc tòa khác; dịch vụ tính theo đơn vị khác “Tháng” (“Lần”, “m2”,
+“Người”, “Xe”, “Khối”, “kWh”… vì không nơi nào ghi số lượng sử dụng); xe không thuộc hầm của tòa; chưa có hoặc
+sai chỉ số nước; tòa không có đơn giá nước; cư dân đứng tên nhiều căn trong tòa và có xe (chưa có quy tắc chọn
+căn chịu phí).
 
 ## 3. Chu kỳ tính tiền
 
 - Kỳ là tháng dương lịch `YYYY-MM` theo `Asia/Ho_Chi_Minh` (đặt trong `config.php`, không sửa `php.ini`).
-- Chỉ ghi chỉ số và xác nhận thu cho **kỳ hiện tại**. Kỳ trước của tháng 01 là tháng 12 năm trước.
-- Dữ liệu cũ không bị chuyển đổi.
+- Ghi chỉ số và phát hành: chỉ **kỳ hiện tại**.
+- Xác nhận thu: hóa đơn đã phát hành của kỳ hiện tại hoặc **bất kỳ kỳ trước nào**; không thu kỳ chưa tới.
+- Kỳ trước của tháng 01 là tháng 12 năm trước. Dữ liệu cũ không bị chuyển đổi.
 
 ## 4. Chỉ số nước
 
@@ -70,35 +75,73 @@ giá nước; cư dân đứng tên nhiều căn trong tòa và có xe (chưa c�
 Đơn giá nước lưu theo tòa nhà. Chỉ Admin được sửa (số nguyên 0 … 1.000.000); manager chỉ xem trong phạm vi
 của mình. Sửa giá không ảnh hưởng tòa khác và hóa đơn đã thu.
 
-## 5. Xác nhận thu tiền
+## 5. Vòng đời hóa đơn
 
-`POST /residents/confirm_payment` (đăng nhập, vai trò, quyền trên căn hộ, CSRF) → `confirmPayment()`,
-trong một transaction:
+| Trạng thái | Điều kiện trong `bills` | Hiển thị | Được làm |
+|---|---|---|---|
+| Chưa phát hành | không có dòng | tạm tính theo dữ liệu hiện tại | phát hành (kỳ hiện tại) |
+| Đã phát hành | `status = 0`, có `issued_at` và snapshot hợp lệ | số đã lưu | xác nhận thu |
+| Đã thu | `status = 1` | số đã lưu | không |
+| Cần xác minh | `status = 0`, thiếu `issued_at` hoặc snapshot, hoặc snapshot không khớp | số cũ, ghi “chưa xác minh” | không |
 
-1. Khóa dòng căn hộ (`FOR UPDATE`) và dòng hóa đơn.
-2. Đã thu rồi → không ghi gì.
-3. Tính lại từ database. Thiếu dữ liệu → từ chối.
-4. Số tiền người dùng đã thấy khác số vừa tính → từ chối, yêu cầu xem lại hóa đơn.
-5. Ghi `total_money`, `status = 1`, `paid_at`.
+### Phát hành
 
-`UNIQUE(room_id, month)` chặn hai hóa đơn cùng kỳ. Lỗi khi ghi thì rollback toàn bộ.
+`POST /residents/issue_bill` (đăng nhập, admin hoặc manager của tòa, CSRF) → `issue()`, trong một transaction:
+khóa dòng căn hộ; đã có dòng hóa đơn thì không ghi gì (không bao giờ ghi đè); tính từ database; thiếu dữ liệu
+thì từ chối; số người dùng đã thấy khác số vừa tính thì từ chối; lưu `total_money`, `issued_at`,
+`calculation_snapshot`, `status = 0`.
 
-Trạng thái: `bills.status` 0 = chưa thu, 1 = đã thu; không có dòng = chưa thu. Không có thao tác hủy thu.
+Snapshot (JSON) gồm: kỳ, từng khoản (thuê, nước, xe, dịch vụ, quản lý), tổng, chỉ số đầu/cuối và từng bậc
+nước. Không có tên, biển số hay giấy tờ.
 
-Hóa đơn đã thu chỉ hiển thị tổng và thời điểm đã lưu. Database không lưu chi tiết từng khoản, nên không
-dựng lại chi tiết bằng giá hiện tại.
+Sau khi phát hành, đổi giá, phí, dịch vụ không ảnh hưởng hóa đơn; chỉ số nước của kỳ bị khóa. Không có hủy
+hoặc phát hành lại.
+
+### Xác nhận thu
+
+`POST /residents/confirm_payment` → `confirmPayment()`: khóa căn hộ và dòng hóa đơn; chỉ nhận trạng thái
+“đã phát hành”; số client gửi chỉ để đối chiếu với `total_money`; không tính lại; ghi `status = 1`, `paid_at`
+một lần. Đây là ghi nhận thu thủ công, không phải cổng thanh toán. Không có thao tác hủy thu.
+
+Trang chi tiết phòng liệt kê hóa đơn các kỳ trước và cho thu từng hóa đơn đã phát hành. Hóa đơn gắn với căn,
+không gắn với cư dân: khi cư dân đã chuyển đi, hóa đơn cũ vẫn ở căn đó.
+
+`UNIQUE(room_id, month)` chặn hai hóa đơn cùng kỳ. Lỗi khi ghi thì rollback.
+
+### Hóa đơn cũ (trước migration 004)
+
+Migration không điền `issued_at` hay snapshot cho dòng cũ và không đổi giá trị nào.
+
+- **Đã thu:** giữ nguyên tổng và ngày thu; không dựng chi tiết.
+- **Chưa thu:** “Cần xác minh”. Hệ thống không thu, không ghi đè, không phát hành chồng lên.
+
+Đối chiếu thủ công (người quản trị database, không làm qua ứng dụng):
+
+1. Sao lưu database.
+2. Đối chiếu số tiền với chứng từ (phiếu thu, sổ sách, chỉ số nước lúc đó). Ghi lại người kiểm tra và căn cứ.
+3. Đã thu thật: đặt `status = 1` và `paid_at` đúng ngày trên chứng từ.
+4. Chưa thu, thuộc kỳ hiện tại: lưu lại bản ghi cũ ra ngoài, xóa dòng, rồi phát hành lại trên ứng dụng.
+5. Chưa thu, thuộc kỳ trước: thu ngoài hệ thống theo chứng từ, sau đó làm bước 3. Không tự tạo snapshot.
 
 ## 6. Nhất quán dữ liệu liên quan
 
 - Gán phòng: theo ID căn; từ chối căn bảo trì hoặc đã có người khác.
+- Import CSV theo tòa: nhiều hồ sơ. Import vào một căn: file chỉ được có một hồ sơ và căn phải nhận được,
+  nếu không thì từ chối trước khi ghi.
+- Số giấy tờ tùy thân: 6–20 chữ số hoặc chữ cái. Chỉ là kiểm tra định dạng, không xác minh giấy tờ.
 - Gỡ hoặc xóa cư dân: căn về `available` (căn bảo trì giữ nguyên); hóa đơn và tài khoản đăng nhập được giữ.
 - Biển số xe: không trùng (không phân biệt hoa thường), kiểm tra và ghi dưới một khóa `GET_LOCK`.
+- Chỉ số nước cũ không khớp kỳ trước: hiển thị cảnh báo, không tự sửa. Chỉ sửa được kỳ hiện tại chưa phát
+  hành và chưa thu.
 
 ## 7. Chưa hỗ trợ và đề xuất chờ phê duyệt
 
-Chưa hỗ trợ: thu kỳ cũ còn nợ; hủy xác nhận thu; nhiều người trong một hộ; dịch vụ tính theo lần
-(`services.unit = 'Lần'` vẫn tính mỗi tháng như trước); chi phí xe khi một người đứng tên nhiều căn.
-`service_prices` và `buildings.fee_*` không được dùng.
+Chưa hỗ trợ: hủy hoặc phát hành lại hóa đơn; hủy xác nhận thu; phát hành cho kỳ đã qua (kỳ không phát hành
+kịp thì không có hóa đơn); ghi số lượng sử dụng dịch vụ; nhiều người trong một hộ; phí xe khi một người đứng
+tên nhiều căn; cư dân tự xem hóa đơn. `service_prices` và `buildings.fee_*` không được dùng.
+
+`bills` không có khóa ngoại tới căn hộ (có từ trước): xóa tòa nhà thì dòng hóa đơn vẫn còn trong database nhưng không
+truy cập được từ ứng dụng. Trước khi xóa tòa nhà, hãy thu hoặc đối chiếu các hóa đơn còn nợ.
 
 Đề xuất migration (chưa áp dụng):
 
@@ -106,10 +149,8 @@ Chưa hỗ trợ: thu kỳ cũ còn nợ; hủy xác nhận thu; nhiều ngườ
 |---|---|---|---|---|---|---|
 | Một dòng giá nước mỗi tòa | schema cho phép nhiều dòng | không ràng buộc → `UNIQUE(building_id)` | phải gộp dòng trùng; dòng chung (NULL) không bị ràng buộc | kiểm tra trùng, xóa dòng cũ, thêm index | bỏ index | ứng dụng lấy dòng id lớn nhất và cập nhật mọi dòng của tòa |
 | Biển số duy nhất | schema cho phép trùng | không ràng buộc → `UNIQUE(license_plate)` | phải xử lý biển trùng cũ bằng tay | liệt kê trùng, sửa, thêm index | bỏ index | chỉ chặn ở tầng ứng dụng |
-| Chi tiết hóa đơn | không xem lại được các khoản đã thu | chỉ tổng → bảng `bill_items(bill_id, type, quantity, unit_price, amount)` | hóa đơn cũ không có chi tiết | tạo bảng, ghi khi thu | xóa bảng | hóa đơn đã thu chỉ có tổng |
-| Lịch sử giá | không tính được kỳ cũ theo giá kỳ đó | giá hiện hành → thêm `effective_from` cho các bảng giá | giá hiện tại gán cho kỳ bắt đầu áp dụng | thêm cột, sửa truy vấn | bỏ cột | không tính lại được kỳ cũ |
 
 ## 8. Kiểm thử
 
-`scripts/test-billing.ps1` (125 kiểm tra) và `scripts/test-business-logic.ps1` (54 kiểm tra), chỉ trên
-database `apartment_test`; số tiền kỳ vọng được tính tay từ dữ liệu demo. Kết quả ngày 24/12/2026: đạt toàn bộ.
+`scripts/test-billing.ps1` (155 kiểm tra) và `scripts/test-business-logic.ps1` (63 kiểm tra), chỉ trên database
+`apartment_test`; số tiền kỳ vọng được tính tay từ dữ liệu demo.

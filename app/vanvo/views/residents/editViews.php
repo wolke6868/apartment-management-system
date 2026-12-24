@@ -57,7 +57,7 @@
 
             <div class="row-input">
                 <div class="col-input form-group">
-                    <label>CCCD / CMND <span style="color: red">*</span></label>
+                    <label>Số giấy tờ tùy thân <span style="color: red">*</span></label>
                     <input type="text" name="id_card" value="<?php echo e($data['resident']->id_card); ?>" class="form-control" required>
                 </div>
                 <div class="col-input form-group">

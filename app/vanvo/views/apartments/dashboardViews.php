@@ -3,7 +3,12 @@ $room = $data['room'];
 $quote = $data['quote'];
 $head = $quote['resident'];
 $meter = $quote['meter'];
-$paid = $data['paid_bill'];
+$bill = $data['bill'];
+$state = BillingService::state($bill);
+$stored = in_array($state, ['issued', 'paid'], true) ? BillingService::snapshot($bill) : null;
+$items = $state === 'none' ? $quote['items'] : ($stored['items'] ?? null);
+$total = $state === 'none' ? $quote['total'] : ($state === 'unverified' ? null : (int)$bill->total_money);
+$titles = ['none' => 'Hóa đơn tạm tính (chưa phát hành)', 'issued' => 'Hóa đơn đã phát hành, chưa thu', 'paid' => 'Hóa đơn đã thu', 'unverified' => 'Hóa đơn cần xác minh'];
 $money = function ($value) { return $value === null ? '—' : number_format($value) . ' đ'; };
 $statuses = ['available' => 'Trống', 'rented' => 'Đang thuê', 'maintenance' => 'Bảo trì', 'debt' => 'Nợ phí'];
 ?>
@@ -111,21 +116,21 @@ $statuses = ['available' => 'Trống', 'rented' => 'Đang thuê', 'maintenance' 
 
             <div class="card-box" style="border-top: 5px solid #CF4B00;">
                 <div class="card-header">
-                    <h4 class="card-title"><i class="fas fa-file-invoice-dollar"></i> <?php echo $paid ? 'Hóa đơn đã thu' : 'Hóa đơn tạm tính'; ?></h4>
+                    <h4 class="card-title"><i class="fas fa-file-invoice-dollar"></i> <?php echo e($titles[$state]); ?></h4>
                 </div>
                 <table class="bill-table">
-                    <?php if(!$paid): foreach(['rent' => 'Tiền phòng', 'water' => 'Nước', 'vehicle' => 'Gửi xe', 'service' => 'Dịch vụ khác', 'management' => 'Phí quản lý'] as $key => $title): ?>
+                    <?php if($items !== null): foreach(['rent' => 'Tiền phòng', 'water' => 'Nước', 'vehicle' => 'Gửi xe', 'service' => 'Dịch vụ khác', 'management' => 'Phí quản lý'] as $key => $title): ?>
                     <tr>
                         <td><?php echo e($title); ?></td>
-                        <td style="text-align: right;"><?php echo e($money($quote['items'][$key])); ?></td>
+                        <td style="text-align: right;"><?php echo e($money($items[$key])); ?></td>
                     </tr>
                     <?php endforeach; endif; ?>
                     <tr>
                         <td class="bill-total">TỔNG CỘNG</td>
-                        <td class="bill-total" style="text-align: right;"><?php echo e($money($paid ? (int)$paid->total_money : $quote['total'])); ?></td>
+                        <td class="bill-total" style="text-align: right;"><?php echo e($money($total)); ?></td>
                     </tr>
                 </table>
-                <?php if(!$paid && $quote['problems']): ?>
+                <?php if($state === 'none' && $quote['problems']): ?>
                     <ul style="color: #c0392b; font-size: 0.85em; padding-left: 18px;">
                         <?php foreach($quote['problems'] as $problem): ?><li><?php echo e($problem); ?></li><?php endforeach; ?>
                     </ul>
