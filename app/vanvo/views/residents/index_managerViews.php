@@ -110,7 +110,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 <i class="fas fa-users"></i> Quản lý Cư dân
             </div>
             
-            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['building_id']; ?>" style="color: #7994a0; font-weight: 600; text-decoration: none; font-size: 0.9rem;">
+            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['building_id']); ?>" style="color: #7994a0; font-weight: 600; text-decoration: none; font-size: 0.9rem;">
                 <i class="fas fa-arrow-left"></i> Quay lại Sơ đồ phòng
             </a>
         </div>
@@ -129,10 +129,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 </div>
 
                 <div class="btn-group">
-                    <a href="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo $data['building_id']; ?>" class="btn-custom btn-add">
+                    <a href="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo e($data['building_id']); ?>" class="btn-custom btn-add">
                         <i class="fas fa-user-plus"></i> Thêm mới
                     </a>
-                    <a href="<?php echo URLROOT; ?>/residents/import_view?building_id=<?php echo $data['building_id']; ?>" class="btn-custom btn-import">
+                    <a href="<?php echo URLROOT; ?>/residents/import_view?building_id=<?php echo e($data['building_id']); ?>" class="btn-custom btn-import">
                         <i class="fas fa-file-excel"></i> Import
                     </a>
                 </div>
@@ -156,38 +156,39 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                         <?php foreach($data['residents'] as $res): ?>
                             <tr>
                                 <td>
-                                    <div style="font-weight: bold; color: #333;"><?php echo $res->fullname; ?></div>
-                                    <small style="color: #888;"><i class="far fa-id-card"></i> <?php echo $res->id_card; ?></small>
+                                    <div style="font-weight: bold; color: #333;"><?php echo e($res->fullname); ?></div>
+                                    <small style="color: #888;"><i class="far fa-id-card"></i> <?php echo e($res->id_card); ?></small>
                                 </td>
                                 <td style="font-family: monospace; font-size: 1.05rem; color: #555;">
-                                    <?php echo $res->phone; ?>
+                                    <?php echo e($res->phone); ?>
                                 </td>
                                 <td style="text-align: center;">
                                     <?php if(empty($res->full_room_name)): ?>
                                         <span class="badge badge-free">Tự do</span>
                                     <?php else: ?>
-                                        <span class="badge badge-room"><i class="fas fa-home"></i> <?php echo $res->full_room_name; ?></span>
+                                        <span class="badge badge-room"><i class="fas fa-home"></i> <?php echo e($res->full_room_name); ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td style="text-align: right;">
-                                    <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $res->id; ?>?building_id=<?php echo $data['building_id']; ?>" class="btn-icon icon-edit" title="Sửa thông tin">
+                                    <a href="<?php echo URLROOT; ?>/residents/edit/<?php echo e($res->id); ?>?building_id=<?php echo e($data['building_id']); ?>" class="btn-icon icon-edit" title="Sửa thông tin">
                                         <i class="fas fa-pen"></i>
                                     </a>
 
                                     <?php if(empty($res->full_room_name)): ?>
-                                        <button class="btn-icon icon-assign" title="Thêm vào phòng" onclick="openAssignModal(<?php echo $res->id; ?>, '<?php echo $res->fullname; ?>')">
+                                        <button class="btn-icon icon-assign" title="Thêm vào phòng" data-name="<?php echo e($res->fullname); ?>" onclick="openAssignModal(<?php echo (int)$res->id; ?>, this.dataset.name)">
                                             <i class="fas fa-door-open" style="margin-right: 5px;"></i> Vào phòng
                                         </button>
                                         
                                         <?php if(!empty($data['basements_list'])): ?>
                                             <button type="button" class="btn-icon icon-vehicle" title="Quản lý xe"
-                                                onclick='openVehicleModal(<?php echo json_encode($res); ?>, <?php echo $data['building_id']; ?>)'>
+                                                data-resident="<?php echo e(js(['id' => (int)$res->id, 'fullname' => $res->fullname])); ?>" onclick="openVehicleModal(JSON.parse(this.dataset.resident), <?php echo (int)$data['building_id']; ?>)">
                                                 <i class="fas fa-motorcycle"></i>
                                             </button>
                                         <?php endif; ?>
 
-                                        <form action="<?php echo URLROOT; ?>/residents/delete/<?php echo $res->id; ?>" method="post" style="display:inline;">
-                                            <input type="hidden" name="return_building" value="<?php echo $data['building_id']; ?>">
+                                        <form action="<?php echo URLROOT; ?>/residents/delete/<?php echo e($res->id); ?>" method="post" style="display:inline;">
+                                            <?php Csrf::field(); ?>
+                                            <input type="hidden" name="return_building" value="<?php echo e($data['building_id']); ?>">
                                             <button type="submit" class="btn-icon icon-delete" onclick="return confirm('Bạn có chắc muốn xóa cư dân này?');" title="Xóa">
                                                 <i class="fas fa-trash"></i>
                                             </button>
@@ -215,9 +216,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             </div>
             
             <form action="<?php echo URLROOT; ?>/residents/assign_direct" method="post" style="display: flex; flex-direction: column; height: 100%;">
+                <?php Csrf::field(); ?>
                 <input type="hidden" name="resident_id" id="assignResId">
                 <input type="hidden" name="apartment_id" id="selectedApartmentId" required>
-                <input type="hidden" name="current_building_id" value="<?php echo $data['building_id']; ?>">
+                <input type="hidden" name="current_building_id" value="<?php echo e($data['building_id']); ?>">
 
                 <div class="search-box" style="width: 100%; margin-bottom: 10px;">
                     <i class="fas fa-search"></i>
@@ -234,15 +236,15 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                         </div>
                     <?php else: ?>
                         <?php foreach($data['available_rooms'] as $room): ?>
-                            <div class="room-item" onclick="selectRoom(this, <?php echo $room->id; ?>)">
+                            <div class="room-item" onclick="selectRoom(this, <?php echo (int)$room->id; ?>)">
                                 <div style="display: flex; align-items: center;">
                                     <i class="fas fa-door-open" style="margin-right: 10px; color: #aaa;"></i>
-                                    <b><?php echo $room->full_room_name; ?></b>
+                                    <b><?php echo e($room->full_room_name); ?></b>
                                 </div>
                                 <span style="color: #28a745; font-size: 0.9rem; font-weight: bold;">
                                     <?php echo number_format($room->rent_price); ?>đ
                                 </span>
-                                <span style="display:none;"><?php echo strtolower($room->full_room_name); ?></span>
+                                <span style="display:none;"><?php echo e(strtolower($room->full_room_name)); ?></span>
                             </div>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -266,6 +268,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #eee;">
                 <h5 style="margin-top: 0; color: #555; margin-bottom: 10px;"><i class="fas fa-plus-circle"></i> Đăng ký xe mới</h5>
                 <form action="<?php echo URLROOT; ?>/residents/add_vehicle" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+                    <?php Csrf::field(); ?>
                     <input type="hidden" name="resident_id" id="v_res_id">
                     <input type="hidden" name="building_id" id="v_build_id">
                     
@@ -316,6 +319,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
         </div>
     </div>
 
+<form id="vehicleDeleteForm" method="post" style="display:none;"><?php Csrf::field(); ?></form>
     <script>
         // 1. Filter Resident Table
         function filterTable() {
@@ -367,7 +371,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
 
         // 3. Vehicle Logic
         // Biến basementsData lấy từ PHP
-        var basementsData = <?php echo json_encode(isset($data['basements_list']) ? $data['basements_list'] : []); ?>;
+        var basementsData = <?php echo js(array_map(function ($b) { return ['id' => (int)$b->id, 'name' => $b->name]; }, $data['basements_list'] ?? [])); ?>;
 
         function openVehicleModal(resident, buildingId) {
             document.getElementById('v_res_name').innerText = resident.fullname;
@@ -399,6 +403,38 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             document.getElementById('vehicleModal').style.display = 'none';
         }
 
+        // Một dòng trong bảng xe: dữ liệu chỉ đi vào textContent, không bao giờ vào HTML.
+        function vehicleRow(v) {
+            var tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid #eee';
+            var cell = function (text) {
+                var td = tr.appendChild(document.createElement('td'));
+                td.style.padding = '8px';
+                td.textContent = text === null || text === undefined ? '' : text;
+                return td;
+            };
+            var icon = function (parent, name) { parent.appendChild(document.createElement('i')).className = 'fas ' + name; };
+            cell(v.basement_name || 'N/A');
+            icon(cell(''), v.vehicle_type == 'motorbike' ? 'fa-motorcycle' : 'fa-car');
+            cell(v.license_plate).style.fontWeight = 'bold';
+            cell(v.brand);
+            var actions = cell('');
+            actions.style.textAlign = 'right';
+            var del = actions.appendChild(document.createElement('button'));
+            del.type = 'button';
+            del.className = 'btn-delete-vehicle';
+            del.title = 'Xóa xe';
+            del.setAttribute('style', 'color:red; background:none; border:none; cursor:pointer; width:auto; padding:0;');
+            icon(del, 'fa-trash');
+            del.addEventListener('click', function () {
+                if (!confirm('Xóa xe này?')) return;
+                var form = document.getElementById('vehicleDeleteForm');
+                form.action = <?php echo js(URLROOT . '/residents/delete_vehicle/'); ?> + encodeURIComponent(v.id);
+                form.submit();
+            });
+            return tr;
+        }
+
         function loadResidentVehicles(residentId) {
             var tbody = document.getElementById('vehicleListBody');
             tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:10px;">Đang tải...</td></tr>';
@@ -412,20 +448,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:10px; color:#999;">Chưa có xe nào</td></tr>';
                     return;
                 }
-                data.forEach(v => {
-                    var row = `
-                        <tr>
-                            <td>${v.basement_name || 'N/A'}</td>
-                            <td>${v.vehicle_type == 'motorbike' ? '<i class="fas fa-motorcycle"></i>' : '<i class="fas fa-car"></i>'}</td>
-                            <td style="font-weight:bold;">${v.license_plate}</td>
-                            <td>${v.brand}</td>
-                            <td style="text-align: right;">
-                                <a href="<?php echo URLROOT; ?>/residents/delete_vehicle/${v.id}" style="color:red;" onclick="return confirm('Xóa xe này?')"><i class="fas fa-trash"></i></a>
-                            </td>
-                        </tr>
-                    `;
-                    tbody.innerHTML += row;
-                });
+                data.forEach(function (v) { tbody.appendChild(vehicleRow(v)); });
             })
             .catch(err => {
                 tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red; padding:10px;">Lỗi tải dữ liệu.</td></tr>';

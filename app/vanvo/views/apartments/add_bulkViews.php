@@ -20,10 +20,10 @@
                     <select name="building_id" id="buildingSelect" class="form-control" required onchange="updateMaxFloor()">
     <option value="" data-floors="0">-- Chọn tòa nhà --</option>
     <?php foreach($data['buildings'] as $b): ?>
-        <option value="<?php echo $b->id; ?>" 
-                data-floors="<?php echo $b->total_floors; ?>"
+        <option value="<?php echo e($b->id); ?>" 
+                data-floors="<?php echo e($b->total_floors); ?>"
                 <?php echo (isset($data['selected_id']) && $data['selected_id'] == $b->id) ? 'selected' : ''; ?>>
-            <?php echo $b->name; ?> (Max: <?php echo $b->total_floors; ?> tầng)
+            <?php echo e($b->name); ?> (Max: <?php echo e($b->total_floors); ?> tầng)
         </option>
     <?php endforeach; ?>
 </select>
@@ -114,19 +114,25 @@
             currentValues[input.dataset.floor] = input.value;
         });
 
-        tbody.innerHTML = ''; 
+        tbody.textContent = '';
 
         for(let i = start; i <= end; i++) {
             let val = currentValues[i] || ''; 
-            let row = `
-                <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 10px; text-align: center; font-weight: bold; color: #CF4B00;">Tầng ${i}</td>
-                    <td style="padding: 10px;">
-                        <input type="number" name="price_floor[${i}]" class="price-input" data-floor="${i}" value="${val}" placeholder="Nhập giá tầng ${i}..." style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-                    </td>
-                </tr>
-            `;
-            tbody.insertAdjacentHTML('beforeend', row);
+            const tr = tbody.appendChild(document.createElement('tr'));
+            tr.style.borderBottom = '1px solid #eee';
+            const label = tr.appendChild(document.createElement('td'));
+            label.setAttribute('style', 'padding: 10px; text-align: center; font-weight: bold; color: #CF4B00;');
+            label.textContent = 'Tầng ' + i;
+            const cell = tr.appendChild(document.createElement('td'));
+            cell.style.padding = '10px';
+            const input = cell.appendChild(document.createElement('input'));
+            input.type = 'number';
+            input.name = 'price_floor[' + i + ']';
+            input.className = 'price-input';
+            input.dataset.floor = i;
+            input.value = val;
+            input.placeholder = 'Nhập giá tầng ' + i + '...';
+            input.setAttribute('style', 'width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;');
         }
     }
 

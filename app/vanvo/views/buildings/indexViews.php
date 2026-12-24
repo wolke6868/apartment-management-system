@@ -24,26 +24,27 @@
         <tbody>
             <?php foreach($data['buildings'] as $b): ?>
             <tr>
-                <td style="font-weight: bold; color: #CF4B00;"><?php echo $b->name; ?></td>
+                <td style="font-weight: bold; color: #CF4B00;"><?php echo e($b->name); ?></td>
                 
-                <td style="text-align: center; font-weight: bold; color: #555;">[ <?php echo $b->room_prefix; ?> ]</td>
+                <td style="text-align: center; font-weight: bold; color: #555;">[ <?php echo e($b->room_prefix); ?> ]</td>
                 
-                <td style="text-align: center;"><?php echo $b->total_floors; ?></td>
-                <td style="text-align: center;"><?php echo $b->total_basements; ?></td>
-                <td><?php echo $b->address; ?></td>
+                <td style="text-align: center;"><?php echo e($b->total_floors); ?></td>
+                <td style="text-align: center;"><?php echo e($b->total_basements); ?></td>
+                <td><?php echo e($b->address); ?></td>
                 <td style="text-align: center; white-space: nowrap;">
                     <div style="display: flex; justify-content: center; gap: 5px;">
                         
-                      <a href="<?php echo URLROOT; ?>/managers/assign/<?php echo $b->id; ?>" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #17a2b8;" title="Phân công & Tạo Manager">
+                      <a href="<?php echo URLROOT; ?>/managers/assign/<?php echo e($b->id); ?>" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #17a2b8;" title="Phân công & Tạo Manager">
                             <i class="fas fa-user-cog"></i>
                         </a>
 
-                        <a href="<?php echo URLROOT; ?>/buildings/edit/<?php echo $b->id; ?>" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #ffc107; color: #333;" title="Sửa thông tin">
+                        <a href="<?php echo URLROOT; ?>/buildings/edit/<?php echo e($b->id); ?>" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #ffc107; color: #333;" title="Sửa thông tin">
                             <i class="fas fa-edit"></i>
                         </a>
 
-                        <form id="delete-form-<?php echo $b->id; ?>" action="<?php echo URLROOT; ?>/buildings/delete/<?php echo $b->id; ?>" method="post" style="display: inline;">
-                            <button type="button" onclick="confirmDelete(<?php echo $b->id; ?>)" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #dc3545; border: none; cursor: pointer;" title="Xóa tòa nhà">
+                        <form id="delete-form-<?php echo e($b->id); ?>" action="<?php echo URLROOT; ?>/buildings/delete/<?php echo e($b->id); ?>" method="post" style="display: inline;">
+                            <?php Csrf::field(); ?>
+                            <button type="button" onclick="confirmDelete(<?php echo (int)$b->id; ?>)" class="btn1" style="padding: 5px 10px; font-size: 0.85em; background: #dc3545; border: none; cursor: pointer;" title="Xóa tòa nhà">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </form>

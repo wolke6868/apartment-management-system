@@ -174,7 +174,8 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
 
             <?php flash('msg_flash'); ?>
 
-            <form action="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>" method="POST">
+            <form action="<?php echo URLROOT; ?>/residents/add?building_id=<?php echo e(Auth::id($_GET['building_id'] ?? null) ?? ''); ?>" method="POST">
+                <?php Csrf::field(); ?>
                 
                 <div class="form-row">
                     <div class="form-group">
@@ -219,7 +220,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 </div>
 
                 <div class="btn-group">
-                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo isset($_GET['building_id']) ? $_GET['building_id'] : ''; ?>" class="btn-cancel">
+                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e(Auth::id($_GET['building_id'] ?? null) ?? ''); ?>" class="btn-cancel">
                         <i class="fas fa-times"></i> Hủy bỏ
                     </a>
                     <button type="submit" class="btn-submit">

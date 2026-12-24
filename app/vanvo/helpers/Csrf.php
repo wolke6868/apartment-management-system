@@ -8,7 +8,7 @@ class Csrf {
     }
     public static function field() {
         $token = self::getToken();
-        echo '<input type="hidden" name="csrf_token" value="' . $token . '">';
+        echo '<input type="hidden" name="csrf_token" value="' . e($token) . '">';
     }
     public static function validate() {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {

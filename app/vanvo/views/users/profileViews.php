@@ -96,7 +96,7 @@
 
     <div class="sidebar">
         <div class="avatar-container">
-             <img src="<?php echo MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar); ?>" 
+             <img src="<?php echo e(MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar)); ?>" 
                   onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
         </div>
 
@@ -126,7 +126,7 @@
                 <?php Csrf::field(); ?>
 
                 <div class="file-upload-wrapper">
-                    <img src="<?php echo MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar); ?>" 
+                    <img src="<?php echo e(MediaStorage::avatarUrl($data['user']->id, $data['user']->avatar)); ?>" 
                          class="preview-img" id="preview"
                          onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
                     <br>
@@ -138,17 +138,17 @@
 
                 <div class="form-group">
                     <label class="form-label">Email</label>
-                    <input type="email" class="form-control" value="<?php echo $data['user']->email; ?>" readonly>
+                    <input type="email" class="form-control" value="<?php echo e($data['user']->email); ?>" readonly>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Họ và tên</label>
-                    <input type="text" name="fullname" class="form-control" value="<?php echo $data['user']->fullname; ?>">
+                    <input type="text" name="fullname" class="form-control" value="<?php echo e($data['user']->fullname); ?>">
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Số điện thoại</label>
-                    <input type="text" name="phone" class="form-control" value="<?php echo $data['user']->phone; ?>">
+                    <input type="text" name="phone" class="form-control" value="<?php echo e($data['user']->phone); ?>">
                 </div>
 
                 <button type="submit" class="btn-save">Lưu thông tin</button>

@@ -87,10 +87,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
         <div class="page-header">
             <div>
                 <div class="page-title"><i class="fas fa-clipboard-list" style="color: #e67e22;"></i> Bảng giá Dịch vụ</div>
-                <div class="page-subtitle">Cấu hình các khoản phí cho: <b><?php echo $data['building']->name; ?></b></div>
+                <div class="page-subtitle">Cấu hình các khoản phí cho: <b><?php echo e($data['building']->name); ?></b></div>
             </div>
             
-            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['building']->id; ?>" style="color: #7994a0; font-weight: 600; text-decoration: none;">
+            <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['building']->id); ?>" style="color: #7994a0; font-weight: 600; text-decoration: none;">
                 <i class="fas fa-arrow-left"></i> Quay lại Tòa nhà
             </a>
         </div>
@@ -123,20 +123,21 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                     <tbody>
                         <?php foreach($data['services'] as $k => $sv): ?>
                         <tr>
-                            <td><?php echo $k+1; ?></td>
-                            <td style="font-weight: bold; color: #2c3e50;"><?php echo $sv->name; ?></td>
-                            <td style="color: #7f8c8d;"><?php echo $sv->description; ?></td>
+                            <td><?php echo e($k+1); ?></td>
+                            <td style="font-weight: bold; color: #2c3e50;"><?php echo e($sv->name); ?></td>
+                            <td style="color: #7f8c8d;"><?php echo e($sv->description); ?></td>
                             <td>
                                 <span class="price-badge"><?php echo number_format($sv->price); ?></span>
-                                <span class="unit-badge"><?php echo $sv->unit; ?></span>
+                                <span class="unit-badge"><?php echo e($sv->unit); ?></span>
                             </td>
                             <td style="text-align: right;">
-                                <button onclick='openModal("edit", <?php echo json_encode($sv); ?>)' class="btn-icon btn-edit" title="Sửa">
+                                <button data-service="<?php echo e(js($sv)); ?>" onclick="openModal('edit', JSON.parse(this.dataset.service))" class="btn-icon btn-edit" title="Sửa">
                                     <i class="fas fa-edit"></i>
                                 </button>
                                 
-                                <form action="<?php echo URLROOT; ?>/services/delete/<?php echo $sv->id; ?>" method="POST" style="display: inline;" onsubmit="return confirm('Bạn chắc chắn muốn xóa dịch vụ này?');">
-                                    <input type="hidden" name="return_building" value="<?php echo $data['building']->id; ?>">
+                                <form action="<?php echo URLROOT; ?>/services/delete/<?php echo e($sv->id); ?>" method="POST" style="display: inline;" onsubmit="return confirm('Bạn chắc chắn muốn xóa dịch vụ này?');">
+                                    <?php Csrf::field(); ?>
+                                    <input type="hidden" name="return_building" value="<?php echo e($data['building']->id); ?>">
                                     <button type="submit" class="btn-icon btn-delete" title="Xóa">
                                         <i class="fas fa-trash"></i>
                                     </button>
@@ -159,7 +160,8 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             </div>
 
             <form id="svForm" action="" method="POST">
-                <input type="hidden" name="building_id" value="<?php echo $data['building']->id; ?>">
+                <?php Csrf::field(); ?>
+                <input type="hidden" name="building_id" value="<?php echo e($data['building']->id); ?>">
                 <input type="hidden" name="id" id="sv_id">
 
                 <div class="form-group">

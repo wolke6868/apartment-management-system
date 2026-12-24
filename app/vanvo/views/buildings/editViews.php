@@ -8,12 +8,12 @@
     </div>
 
     <div style="background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
-        <form action="<?php echo URLROOT; ?>/buildings/edit/<?php echo $data['building']->id; ?>" method="post" enctype="multipart/form-data">
+        <form action="<?php echo URLROOT; ?>/buildings/edit/<?php echo e($data['building']->id); ?>" method="post" enctype="multipart/form-data">
             <?php Csrf::field(); ?>
             
             <div style="text-align: center; margin-bottom: 30px;">
                 <div style="width: 100%; height: 200px; background: #f0f0f0; border-radius: 10px; overflow: hidden; position: relative; border: 2px dashed #ddd; margin-bottom: 10px;">
-                    <img src="<?php echo MediaStorage::buildingUrl($data['building']->id, $data['building']->image); ?>" id="previewImg" style="width: 100%; height: 100%; object-fit: cover;">
+                    <img src="<?php echo e(MediaStorage::buildingUrl($data['building']->id, $data['building']->image)); ?>" id="previewImg" style="width: 100%; height: 100%; object-fit: cover;">
                 </div>
                 
                 <label for="uploadImage" class="btn1" style="cursor: pointer; background: #5C4033;">
@@ -26,27 +26,27 @@
             <div style="display: flex; gap: 20px;">
                 <div class="form-group" style="flex: 2;">
                     <label>Tên Tòa nhà *</label>
-                    <input type="text" name="name" value="<?php echo $data['building']->name; ?>" required class="form-control">
+                    <input type="text" name="name" value="<?php echo e($data['building']->name); ?>" required class="form-control">
                 </div>
                 <div class="form-group" style="flex: 1;">
                     <label>Mã (Prefix) *</label>
-                    <input type="text" name="prefix" value="<?php echo $data['building']->room_prefix; ?>" required class="form-control" placeholder="VD: A">
+                    <input type="text" name="prefix" value="<?php echo e($data['building']->room_prefix); ?>" required class="form-control" placeholder="VD: A">
                 </div>
             </div>
 
             <div class="form-group">
                 <label>Địa chỉ</label>
-                <input type="text" name="address" value="<?php echo $data['building']->address; ?>" class="form-control">
+                <input type="text" name="address" value="<?php echo e($data['building']->address); ?>" class="form-control">
             </div>
 
             <div style="display: flex; gap: 20px;">
                 <div class="form-group" style="flex: 1;">
                     <label>Số tầng nổi *</label>
-                    <input type="number" name="total_floors" value="<?php echo $data['building']->total_floors; ?>" min="1" required class="form-control">
+                    <input type="number" name="total_floors" value="<?php echo e($data['building']->total_floors); ?>" min="1" required class="form-control">
                 </div>
                 <div class="form-group" style="flex: 1;">
                     <label>Số tầng hầm</label>
-                    <input type="number" name="total_basements" value="<?php echo $data['building']->total_basements; ?>" min="0" class="form-control">
+                    <input type="number" name="total_basements" value="<?php echo e($data['building']->total_basements); ?>" min="0" class="form-control">
                 </div>
             </div>
 

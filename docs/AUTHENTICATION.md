@@ -169,7 +169,7 @@ Trùng email hoặc SĐT **không** phải bằng chứng cùng một người.
 
 ## 10. CSRF
 
-Đăng nhập, đăng xuất, đổi mật khẩu và các thao tác mới (`managers/reset_password`, `residents/reset_account`, `residents/link_building`) yêu cầu token; thiếu hoặc sai trả 403. Token được thay khi đăng nhập. Đăng xuất khi phiên đã hết hạn chỉ chuyển về trang đăng nhập. Các module khác chưa được siết.
+Đăng nhập, đăng xuất, đổi mật khẩu và các thao tác mới (`managers/reset_password`, `residents/reset_account`, `residents/link_building`) yêu cầu token; thiếu hoặc sai trả 403. Token được thay khi đăng nhập. Đăng xuất khi phiên đã hết hạn chỉ chuyển về trang đăng nhập. Từ nhiệm vụ 009, router kiểm tra token cho **mọi** `POST`: [HTTP_SECURITY.md](HTTP_SECURITY.md).
 
 ## 11. Migration, seed và rollback
 
@@ -203,5 +203,4 @@ Cần `php` trong `PATH`. Kết quả ngày 2026-12-24: 220/220.
 - Sau reverse proxy, mọi người dùng chung `REMOTE_ADDR`: phải cấu hình proxy tin cậy trước khi triển khai.
 - Mỗi lần kiểm tra tốn 64 MiB; nhiều request đồng thời từ nhiều nguồn có thể gây tốn bộ nhớ.
 - Môi trường test không có HTTPS: chưa kiểm chứng `Secure`, HSTS trên máy chủ thật (mới kiểm tra ở mức đơn vị).
-- Các form ngoài phạm vi xác thực (hồ sơ, thêm/sửa cư dân, import, xóa manager) vẫn thiếu CSRF; XSS chưa được xử lý.
-- Chưa test trên trình duyệt.
+- CSRF và XSS: xem [HTTP_SECURITY.md](HTTP_SECURITY.md).

@@ -33,6 +33,9 @@ class BuildingsControllers extends Controller {
 
             if (empty($data['name']) || empty($data['total_floors'])) {
                 $data['error'] = 'Vui lòng điền Tên tòa nhà và Số tầng';
+            } elseif (Input::int($data['total_floors'], 1, 200) === null
+                    || ($data['total_basements'] !== '' && Input::int($data['total_basements'], 0, 20) === null)) {
+                $data['error'] = 'Số tầng (1-200) và số tầng hầm (0-20) phải là số nguyên';
             }
 
             if (empty($data['error'])) {

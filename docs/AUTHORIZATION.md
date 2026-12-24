@@ -62,7 +62,7 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `apartments/index` | ✘ | ✘ | S | ✔ | đọc | Manager chọn tòa ngoài phạm vi thì vẫn chỉ thấy tòa của mình |
 | `apartments/add_bulk` | ✘ | ✘ | ✘ | ✔ | ghi | |
 | `apartments/edit/{apt}` | ✘ | ✘ | S | ✔ | ghi | Tòa của căn hộ |
-| `apartments/basement?building_id=` | ✘ | ✘ | S | ✔ | ghi (kể cả GET) | Tòa; `basement_id` phải thuộc đúng tòa đó |
+| `apartments/basement?building_id=` | ✘ | ✘ | S | ✔ | ghi (chỉ POST) | Tòa; `basement_id` phải thuộc đúng tòa đó |
 | `apartments/dashboard/{apt}` | ✘ | ✘ | S | ✔ | đọc | Tòa của căn hộ |
 | `residents/index?building_id=` | ✘ | ✘ | S | ✔ | đọc | Tòa |
 | `residents/add`, `import_view` | ✘ | ✘ | S | ✔ | ghi | Tòa |
@@ -78,7 +78,7 @@ Ký hiệu: ✔ được; **S** chỉ trong phạm vi tòa được gán; ✘ t�
 | `residents/edit/{resident}`, `delete/{resident}` | ✘ | ✘ | S* | ✔ | ghi, xóa | Manager phải quản lý **tất cả** tòa mà bất kỳ bản ghi nào gắn với cư dân |
 | `residents/unassign/{resident}` | ✘ | ✘ | S | ✔ | ghi | Mọi phòng đang đứng tên cư dân phải trong phạm vi |
 | `residents/add_vehicle` | ✘ | ✘ | S | ✔ | ghi | Hầm → tòa; cư dân và `building_id` phải khớp |
-| `residents/delete_vehicle/{id}` | ✘ | ✘ | S | ✔ | xóa (GET) | Tòa của xe và của hầm |
+| `residents/delete_vehicle/{id}` | ✘ | ✘ | S | ✔ | xóa (POST) | Tòa của xe và của hầm; cư dân chủ xe trong phạm vi |
 | `residents/get_vehicles_json/{resident}` | ✘ | ✘ | S | ✔ | đọc (JSON) | Cư dân; chỉ trả xe trong phạm vi |
 | `services/index?building_id=`, `add` | ✘ | ✘ | S | ✔ | đọc, ghi | Tòa |
 | `services/update`, `delete/{id}` | ✘ | ✘ | S | ✔ | ghi, xóa | Tòa của dịch vụ; không chuyển dịch vụ sang tòa khác |
@@ -125,7 +125,7 @@ Các hàm khác: `requireLogin`, `requireBuilding`, `requireBasement`, `requireV
 
 ## 5. Quy tắc khi thêm action mới
 
-1. Khai báo trong `App::ROUTES`. Method không khai báo thì không gọi được từ URL.
+1. Khai báo trong `App::ROUTES` kèm HTTP method. Action không khai báo thì không gọi được từ URL. Method và CSRF: [HTTP_SECURITY.md](HTTP_SECURITY.md).
 2. Đặt `requireRole` ở constructor, siết thêm trong action nếu cần.
 3. Với mỗi ID nhận từ URL, query, body hoặc hidden input: gọi guard tương ứng và dùng ID lấy từ kết quả.
 4. Kiểm tra mọi đối tượng liên quan **trước** lệnh ghi đầu tiên.
@@ -169,7 +169,7 @@ Kết quả ngày 2026-12-24 (sau phần xác thực):
 |---|---|
 | `test-authorization.ps1` | 412/412 (398 ca cũ và 14 ca cho ba route mới) |
 | `test-authorization-positive.ps1` | 81/81 |
-| `test-internal-access.ps1` | 121/121 |
+| `test-internal-access.ps1` | 124/124 (thêm ba helper mới) |
 | `test-upload-security.ps1` | 239 PASS, 1 BLOCKED |
 | `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
@@ -188,12 +188,10 @@ Kết quả ngày 2026-12-24 (sau phần xác thực):
 
 Bảo mật:
 
-- CSRF chưa đầy đủ; `delete_vehicle` và đồng bộ hầm vẫn ghi dữ liệu bằng GET.
-- Chưa sửa XSS. Upload file: xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
+- Method, CSRF, XSS và header: xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Upload file: xem [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md). Đăng nhập và mật khẩu: xem [AUTHENTICATION.md](AUTHENTICATION.md).
 - Chưa có quy trình xác minh danh tính khi liên kết hồ sơ cư dân.
-- `confirm_payment` vẫn nhận số tiền và tháng từ client.
+- `confirm_payment` vẫn nhận số tiền và tháng từ client (chỉ kiểm tra định dạng).
 - Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).
-- Một số redirect dùng `HTTP_REFERER` mà không kiểm tra.
 
 Lỗi nghiệp vụ đã thấy, không sửa trong nhiệm vụ này:
 

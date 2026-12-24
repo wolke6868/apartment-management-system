@@ -96,7 +96,7 @@
 
     <div class="sidebar">
         <div class="avatar-container">
-            <img src="<?php echo MediaStorage::avatarUrl($_SESSION['user_id'] ?? 0, $_SESSION['user_avatar'] ?? null); ?>" 
+            <img src="<?php echo e(MediaStorage::avatarUrl($_SESSION['user_id'] ?? 0, $_SESSION['user_avatar'] ?? null)); ?>" 
                  onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
         </div>
         <div class="menu-group">
@@ -124,6 +124,7 @@
                 <div style="display: flex; gap: 10px;">
                     <button class="btn-pay" onclick="showQR()"><i class="fas fa-qrcode"></i> Thanh toán</button>
                     <form id="confirmForm" action="" method="POST" style="display: none;">
+                        <?php Csrf::field(); ?>
                         <input type="hidden" name="action" value="confirm_payment">
                     </form>
                 </div>
@@ -170,16 +171,16 @@
                 <tbody>
                     <?php foreach($services as $k => $sv): ?>
                     <tr>
-                        <td><?php echo $k+1; ?></td>
-                        <td style="font-weight: bold;"><?php echo $sv['name']; ?></td>
+                        <td><?php echo e($k+1); ?></td>
+                        <td style="font-weight: bold;"><?php echo e($sv['name']); ?></td>
                         <td>Dịch vụ tiện ích cư dân</td>
                         <td>
                             <span class="price-tag"><?php echo number_format($sv['price']); ?></span>
-                            <span class="unit-tag"><?php echo $sv['unit']; ?></span>
+                            <span class="unit-tag"><?php echo e($sv['unit']); ?></span>
                         </td>
                         <td style="text-align: center;">
-                            <button class="btn-buy" id="btn_sv_<?php echo $sv['id']; ?>" 
-                                    onclick="toggleSelect(<?php echo $sv['id']; ?>, <?php echo $sv['price']; ?>)">
+                            <button class="btn-buy" id="btn_sv_<?php echo e($sv['id']); ?>" 
+                                    onclick="toggleSelect(<?php echo (int)$sv['id']; ?>, <?php echo (int)$sv['price']; ?>)">
                                 Tạm mua
                             </button>
                         </td>
@@ -201,8 +202,8 @@
 
     <script>
         // DATA GỐC TỪ PHP
-        let currentTotal = <?php echo $bill['total']; ?>;
-        let currentServiceFee = <?php echo $bill['service']; ?>;
+        let currentTotal = <?php echo js((float)$bill['total']); ?>;
+        let currentServiceFee = <?php echo js((float)$bill['service']); ?>;
         
         let tempAdded = 0; // Tiền dịch vụ chọn thêm
         let selectedServices = []; // Mảng ID dịch vụ đã chọn

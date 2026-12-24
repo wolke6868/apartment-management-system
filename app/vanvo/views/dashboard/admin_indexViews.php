@@ -105,7 +105,7 @@
     <div style="text-align: center; margin-bottom: 40px;">
         <h2 style="color: #5C4033; font-size: 2em; margin-bottom: 10px;">Bảng Điều Khiển Admin</h2>
         <p style="color: #666; font-size: 1.1em;">
-            Chào mừng <b><?php echo $_SESSION['user_name']; ?></b> đã quay trở lại hệ thống!
+            Chào mừng <b><?php echo e($_SESSION['user_name']); ?></b> đã quay trở lại hệ thống!
         </p>
     </div>
 
@@ -114,11 +114,11 @@
         <div class="left-sidebar">
             <div class="mini-stats-row">
                 <div class="stat-box" style="background-color: #6c5ce7;">
-                    <h3><?php echo $data['stats']['total_buildings']; ?></h3>
+                    <h3><?php echo e($data['stats']['total_buildings']); ?></h3>
                     <p>Tòa nhà</p>
                 </div>
                 <div class="stat-box" style="background-color: #27ae60;">
-                    <h3><?php echo $data['stats']['total_rooms']; ?></h3>
+                    <h3><?php echo e($data['stats']['total_rooms']); ?></h3>
                     <p>Tổng số phòng</p>
                 </div>
             </div>
@@ -187,8 +187,8 @@
     const ctx = document.getElementById('buildingPieChart').getContext('2d');
     
     // Dữ liệu từ PHP (Controller đã truyền sang)
-    const labels = <?php echo json_encode(array_column($data['chartData'], 'building_name')); ?>;
-    const roomCounts = <?php echo json_encode(array_column($data['chartData'], 'room_count')); ?>;
+    const labels = <?php echo js(array_column($data['chartData'], 'building_name')); ?>;
+    const roomCounts = <?php echo js(array_column($data['chartData'], 'room_count')); ?>;
 
     new Chart(ctx, {
         type: 'pie',

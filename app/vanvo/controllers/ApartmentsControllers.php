@@ -21,7 +21,7 @@ class ApartmentsControllers extends Controller {
     }
 
     // 2. Lấy building_id từ URL
-    $filter_building_id = isset($_GET['building_id']) ? $_GET['building_id'] : '';
+    $filter_building_id = Auth::id($_GET['building_id'] ?? null) ?? '';
 
     // 3. BẢO MẬT: Manager chỉ được xem building mình quản lý
     if ($_SESSION['role'] == 'manager' && !empty($filter_building_id)) {
@@ -99,7 +99,14 @@ class ApartmentsControllers extends Controller {
             $area = $_POST['area'];
             
             // Lấy mảng giá theo tầng
-            $prices = $_POST['price_floor'] ?? [];
+            $prices = (array)($_POST['price_floor'] ?? []);
+            $badPrice = array_filter($prices, function ($p) { return $p !== '' && Input::amount($p, 999999999999999) === null; });
+            if (Auth::id($building_id) === null || $start_floor < 1 || $end_floor < $start_floor || $rooms_per_floor < 1
+                    || $rooms_per_floor > 99 || Input::text($room_type, 100) === null
+                    || Input::amount($area, 99999999) === null || $badPrice) {
+                flash('msg_flash', 'Lỗi: dữ liệu tạo phòng không hợp lệ.', 'error');
+                $this->redirect('/apartments/add_bulk');
+            }
 
             // 1. Lấy thông tin tòa nhà
             $building = $this->buildingModel->getBuildingById($building_id);
@@ -134,7 +141,7 @@ class ApartmentsControllers extends Controller {
             for ($f = $start_floor; $f <= $end_floor; $f++) {
                 
                 // Lấy giá của tầng này (nếu không có thì lấy 0)
-                $current_floor_price = isset($prices[$f]) ? $prices[$f] : 0;
+                $current_floor_price = isset($prices[$f]) && $prices[$f] !== '' ? $prices[$f] : 0;
 
                 // VÒNG LẶP TỪNG PHÒNG
                 for ($r = 1; $r <= $rooms_per_floor; $r++) {
@@ -177,7 +184,7 @@ class ApartmentsControllers extends Controller {
         $buildings = $this->buildingModel->getAllBuildings();
         
         // 1. Kiểm tra xem có tòa nhà nào được chọn sẵn từ URL không
-        $selected_id = isset($_GET['building_id']) ? $_GET['building_id'] : '';
+        $selected_id = Auth::id($_GET['building_id'] ?? null) ?? '';
 
         $data = [
             'buildings' => $buildings,
@@ -196,7 +203,14 @@ class ApartmentsControllers extends Controller {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             Csrf::validate();
             
-            $newStatus = $_POST['status'];
+            $newStatus = Input::oneOf($_POST['status'] ?? null, ['available', 'rented', 'maintenance', 'debt']);
+            $roomType = Input::text($_POST['room_type'] ?? null, 100);
+            $area = Input::amount($_POST['area'] ?? null, 99999999);
+            $rentPrice = Input::amount($_POST['rent_price'] ?? null, 999999999999999);
+            if ($newStatus === null || $roomType === null || $area === null || $rentPrice === null) {
+                flash('msg_flash', 'Lỗi: dữ liệu phòng không hợp lệ.', 'error');
+                $this->redirect('/apartments/edit/' . $id);
+            }
             $hasResident = !empty($currentApartment->resident_id);
 
             // --- VALIDATE LOGIC NGHIỆP VỤ ---
@@ -218,9 +232,9 @@ class ApartmentsControllers extends Controller {
 
             $data = [
                 'id' => $id,
-                'room_type' => $_POST['room_type'],
-                'area' => $_POST['area'],
-                'rent_price' => $_POST['rent_price'],
+                'room_type' => $roomType,
+                'area' => $area,
+                'rent_price' => $rentPrice,
                 'status' => $newStatus 
             ];
 
@@ -269,23 +283,34 @@ class ApartmentsControllers extends Controller {
         $vehicleModel = $this->model('Vehicle');
         $buildingModel = $this->model('Building');
 
-        // ... (Giữ nguyên phần logic syncBasements và updateConfig cũ) ...
-        $basementModel->syncBasements($building_id, $building->total_basements);
+        $back = '/apartments/basement?building_id=' . $building_id;
 
-        // Xử lý POST update config (Giữ nguyên)
+        // Khởi tạo/đồng bộ hầm: chỉ khi người dùng bấm nút (POST). GET chỉ đọc.
+        if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['sync_basements'])) {
+            // Khóa dòng tòa nhà để hai lần gửi đồng thời không tạo hầm trùng.
+            Database::transaction(function () use ($basementModel, $building_id) {
+                $declared = $basementModel->lockDeclaredCount($building_id);
+                $basementModel->syncBasements($building_id, $declared);
+            });
+            flash('msg_flash', 'Đã đồng bộ hầm xe.', 'success');
+            $this->redirect($back);
+        }
+
         if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['update_config'])) {
-             // ... (Code update config cũ giữ nguyên) ...
-             $dataConfig = [
+            $dataConfig = [
                 'id' => (int)$posted_basement->id,
-                'max_motorbikes' => $_POST['max_bikes'],
-                'max_cars' => $_POST['max_cars'],
-                'fee_motorbike' => $_POST['fee_bike'],
-                'fee_car' => $_POST['fee_car']
+                'max_motorbikes' => Input::int($_POST['max_bikes'] ?? null),
+                'max_cars' => Input::int($_POST['max_cars'] ?? null),
+                'fee_motorbike' => Input::amount($_POST['fee_bike'] ?? null),
+                'fee_car' => Input::amount($_POST['fee_car'] ?? null)
             ];
+            if (in_array(null, $dataConfig, true)) {
+                flash('msg_flash', 'Lỗi: sức chứa và giá vé phải là số không âm.', 'error');
+                $this->redirect($back);
+            }
             $basementModel->updateConfig($dataConfig);
             flash('msg_flash', 'Cập nhật thành công!', 'success');
-            header("Location: " . URLROOT . "/apartments/basement?building_id=" . $building_id);
-            exit;
+            $this->redirect($back);
         }
 
         // LẤY DỮ LIỆU HIỂN THỊ

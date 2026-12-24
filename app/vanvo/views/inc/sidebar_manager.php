@@ -1,7 +1,7 @@
 <?php
     // 1. LOGIC LẤY ID TÒA NHÀ TỪ URL
     // Nếu trên thanh địa chỉ có ?building_id=..., ta sẽ giữ lại nó để gắn vào các link khác
-    $current_bid = isset($_GET['building_id']) ? $_GET['building_id'] : '';
+    $current_bid = Auth::id($_GET['building_id'] ?? null) ?? '';
     
     // Tạo chuỗi query để gắn vào link (Ví dụ: ?building_id=5)
     $query_params = $current_bid ? '?building_id=' . $current_bid : '';
@@ -25,7 +25,7 @@
 
 <div class="sidebar">
     <div class="avatar-container">
-        <img src="<?php echo MediaStorage::avatarUrl($_SESSION['user_id'] ?? 0, $_SESSION['user_avatar'] ?? null); ?>" 
+        <img src="<?php echo e(MediaStorage::avatarUrl($_SESSION['user_id'] ?? 0, $_SESSION['user_avatar'] ?? null)); ?>" 
              onerror="this.onerror=null;this.src='<?php echo URLROOT; ?>/public/images/avatars/default_user.png'">
     </div>
 
@@ -45,22 +45,22 @@
             
             <div class="menu-label">Quản lý Tòa nhà</div>
 
-            <a href="<?php echo URLROOT; ?>/apartments<?php echo $query_params; ?>" 
+            <a href="<?php echo URLROOT; ?>/apartments<?php echo e($query_params); ?>" 
                class="menu-btn <?php echo (isset($active) && $active == 'apartments') ? 'active' : ''; ?>">
                <i class="fas fa-door-open"></i> Danh sách Phòng
             </a>
 
-            <a href="<?php echo URLROOT; ?>/residents<?php echo $query_params; ?>" 
+            <a href="<?php echo URLROOT; ?>/residents<?php echo e($query_params); ?>" 
                class="menu-btn <?php echo (isset($active) && $active == 'residents') ? 'active' : ''; ?>">
                <i class="fas fa-users"></i> Cư dân
             </a>
 
-            <a href="<?php echo URLROOT; ?>/services<?php echo $query_params; ?>" 
+            <a href="<?php echo URLROOT; ?>/services<?php echo e($query_params); ?>" 
                class="menu-btn <?php echo (isset($active) && $active == 'services') ? 'active' : ''; ?>">
                Dịch vụ
             </a>
 
-            <a href="<?php echo URLROOT; ?>/apartments/basement<?php echo $query_params; ?>" 
+            <a href="<?php echo URLROOT; ?>/apartments/basement<?php echo e($query_params); ?>" 
                class="menu-btn <?php echo (isset($active) && $active == 'basement') ? 'active' : ''; ?>">
                Hầm xe
             </a>

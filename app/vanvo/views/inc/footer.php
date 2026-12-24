@@ -62,11 +62,11 @@
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             // Lấy dữ liệu từ PHP
-            var msg = `<?php echo $_SESSION['msg_flash']; ?>`; 
+            var msg = <?php echo js((string)$_SESSION['msg_flash']); ?>;
             
             // Lấy type từ PHP, mặc định là success
             // Lưu ý: Kiểm tra cả 2 biến 'msg_flash_class' và 'msg_flash_type' để chắc chắn bắt được
-            var type = "<?php echo isset($_SESSION['msg_flash_class']) ? $_SESSION['msg_flash_class'] : (isset($_SESSION['msg_flash_type']) ? $_SESSION['msg_flash_type'] : 'success'); ?>";
+            var type = <?php echo js($_SESSION['msg_flash_class'] ?? $_SESSION['msg_flash_type'] ?? 'success'); ?>;
 
             // --- [QUAN TRỌNG] ĐOẠN CODE MỚI THÊM VÀO ---
             // Tự động kiểm tra nội dung tin nhắn. Nếu có chữ "Lỗi" -> Ép kiểu thành error
@@ -96,7 +96,7 @@
                 title.style.color = '#28a745';
             }
 
-            msgDiv.innerHTML = msg;
+            msgDiv.textContent = msg;
 
             if(modal) modal.style.display = 'flex';
         });

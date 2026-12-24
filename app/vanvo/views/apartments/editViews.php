@@ -3,14 +3,14 @@
 <div class="wrapper main-page" style="max-width: 800px;">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['apartment']->building_id; ?>" style="color: #666;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['apartment']->building_id); ?>" style="color: #666;">
             <i class="fas fa-arrow-left"></i> Quay lại danh sách
         </a>
-        <h2 style="color: #CF4B00; margin-top: 5px;">Chỉnh sửa Căn hộ: <?php echo $data['apartment']->full_room_name; ?></h2>
+        <h2 style="color: #CF4B00; margin-top: 5px;">Chỉnh sửa Căn hộ: <?php echo e($data['apartment']->full_room_name); ?></h2>
     </div>
 
     <div style="background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
-        <form action="<?php echo URLROOT; ?>/apartments/edit/<?php echo $data['apartment']->id; ?>" method="post">
+        <form action="<?php echo URLROOT; ?>/apartments/edit/<?php echo e($data['apartment']->id); ?>" method="post">
             <?php Csrf::field(); ?>
             
             <div style="display: flex; gap: 20px;">
@@ -26,14 +26,14 @@
                 </div>
                 <div class="form-group" style="flex: 1;">
                     <label>Diện tích (m²)</label>
-                    <input type="number" name="area" value="<?php echo $data['apartment']->area; ?>" class="form-control" step="0.01">
+                    <input type="number" name="area" value="<?php echo e($data['apartment']->area); ?>" class="form-control" step="0.01">
                 </div>
             </div>
 
             <div style="display: flex; gap: 20px;">
                 <div class="form-group" style="flex: 1;">
                     <label style="color: #28a745; font-weight: bold;">Giá thuê (VNĐ)</label>
-                    <input type="number" name="rent_price" value="<?php echo $data['apartment']->rent_price; ?>" class="form-control" style="font-weight: bold;">
+                    <input type="number" name="rent_price" value="<?php echo e($data['apartment']->rent_price); ?>" class="form-control" style="font-weight: bold;">
                 </div>
                 
                 <div class="form-group" style="flex: 1;">

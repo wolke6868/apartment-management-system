@@ -26,6 +26,13 @@ class BasementModels extends Database {
         // (Tùy chọn: Nếu số khai báo giảm đi thì có thể xử lý xóa bớt, nhưng để an toàn ta chỉ thêm mới)
     }
 
+    /** Declared number of basements, with the building row locked until the transaction ends. */
+    public function lockDeclaredCount($building_id) {
+        $this->db->query("SELECT total_basements FROM buildings WHERE id = :id FOR UPDATE");
+        $this->db->bind(':id', $building_id);
+        return (int)($this->db->single()->total_basements ?? 0);
+    }
+
     // 2. Lấy danh sách (Giữ nguyên)
     public function getBasementsByBuilding($building_id) {
         $this->db->query("SELECT * FROM basements WHERE building_id = :bid ORDER BY name ASC");

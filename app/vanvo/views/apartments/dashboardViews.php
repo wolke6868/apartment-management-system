@@ -39,7 +39,7 @@
 <div class="wrapper main-page">
     
     <div style="margin-bottom: 20px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['room']->building_id; ?>" style="color: #666; text-decoration: none; font-weight: 600;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['room']->building_id); ?>" style="color: #666; text-decoration: none; font-weight: 600;">
             <i class="fas fa-arrow-left"></i> Quay lại sơ đồ
         </a>
     </div>
@@ -47,9 +47,9 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
         <div>
             <h2 style="color: #CF4B00; margin: 0;">
-                <i class="fas fa-door-closed"></i> Phòng <?php echo $data['room']->name; ?>
+                <i class="fas fa-door-closed"></i> Phòng <?php echo e($data['room']->name); ?>
             </h2>
-            <span style="color: #888;">Tầng <?php echo $data['room']->floor; ?> - Loại: <?php echo $data['room']->type; ?></span>
+            <span style="color: #888;">Tầng <?php echo e($data['room']->floor); ?> - Loại: <?php echo e($data['room']->type); ?></span>
         </div>
         <div>
             <button class="btn-header" style="background: #0d6efd;" onclick="alert('Tính năng nhập liệu đang phát triển')">
@@ -65,29 +65,29 @@
             <div class="card-box">
                 <div class="card-header">
                     <h4 class="card-title"><i class="fas fa-user-tie"></i> Thông tin Chủ hộ</h4>
-                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo $data['room']->building_id; ?>" style="font-size: 0.9em; text-decoration: none;">Quản lý cư dân</a>
+                    <a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo e($data['room']->building_id); ?>" style="font-size: 0.9em; text-decoration: none;">Quản lý cư dân</a>
                 </div>
                 <?php if($data['head']): ?>
                     <div class="stat-row">
                         <span class="stat-label">Họ và tên:</span>
-                        <span class="stat-val" style="font-size: 1.2em;"><?php echo $data['head']->fullname; ?></span>
+                        <span class="stat-val" style="font-size: 1.2em;"><?php echo e($data['head']->fullname); ?></span>
                     </div>
                     <div class="stat-row">
                         <span class="stat-label">Số điện thoại:</span>
-                        <span class="stat-val"><?php echo $data['head']->phone; ?></span>
+                        <span class="stat-val"><?php echo e($data['head']->phone); ?></span>
                     </div>
                     <div class="stat-row">
                         <span class="stat-label">Tổng thành viên:</span>
-                        <span class="stat-val"><?php echo $data['residents_count']; ?> người</span>
+                        <span class="stat-val"><?php echo e($data['residents_count']); ?> người</span>
                     </div>
                     <div class="stat-row">
                         <span class="stat-label">Số lượng xe:</span>
-                        <span class="stat-val"><?php echo $data['vehicle_count']; ?> xe</span>
+                        <span class="stat-val"><?php echo e($data['vehicle_count']); ?> xe</span>
                     </div>
                 <?php else: ?>
                     <div style="text-align: center; color: #999; padding: 20px;">
                         Chưa có thông tin chủ hộ. <br>
-                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo $data['room']->id; ?>">Thêm cư dân ngay</a>
+                        <a href="<?php echo URLROOT; ?>/residents/assign/<?php echo e($data['room']->id); ?>">Thêm cư dân ngay</a>
                     </div>
                 <?php endif; ?>
             </div>
@@ -104,9 +104,9 @@
                         <span><?php echo number_format($data['usage']['elec']); ?> kWh</span>
                     </div>
                     <div class="progress-track">
-                        <div class="progress-bar bg-elec" style="width: <?php echo min(($data['usage']['elec']/300)*100, 100); ?>%;"></div>
+                        <div class="progress-bar bg-elec" style="width: <?php echo e(min(($data['usage']['elec']/300)*100, 100)); ?>%;"></div>
                     </div>
-                    <small style="color: #999;">Chỉ số cũ: <?php echo $data['utilities']->elec_old ?? 0; ?> - Mới: <?php echo $data['utilities']->elec_new ?? 0; ?></small>
+                    <small style="color: #999;">Chỉ số cũ: <?php echo e($data['utilities']->elec_old ?? 0); ?> - Mới: <?php echo e($data['utilities']->elec_new ?? 0); ?></small>
                 </div>
 
                 <div class="util-item">
@@ -115,9 +115,9 @@
                         <span><?php echo number_format($data['usage']['water']); ?> m³</span>
                     </div>
                     <div class="progress-track">
-                        <div class="progress-bar bg-water" style="width: <?php echo min(($data['usage']['water']/30)*100, 100); ?>%;"></div>
+                        <div class="progress-bar bg-water" style="width: <?php echo e(min(($data['usage']['water']/30)*100, 100)); ?>%;"></div>
                     </div>
-                    <small style="color: #999;">Chỉ số cũ: <?php echo $data['utilities']->water_old ?? 0; ?> - Mới: <?php echo $data['utilities']->water_new ?? 0; ?></small>
+                    <small style="color: #999;">Chỉ số cũ: <?php echo e($data['utilities']->water_old ?? 0); ?> - Mới: <?php echo e($data['utilities']->water_new ?? 0); ?></small>
                 </div>
             </div>
 

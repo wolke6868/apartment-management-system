@@ -90,14 +90,14 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
 <div class="wrapper main-page">
     
     <div style="margin-bottom: 15px;">
-        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['room']->building_id ?? ''; ?>" style="color: #666; font-weight: 600; text-decoration: none;">
+        <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['room']->building_id ?? ''); ?>" style="color: #666; font-weight: 600; text-decoration: none;">
             <i class="fas fa-arrow-left"></i> Quay lại Danh sách phòng
         </a>
     </div>
 
     <div style="display: flex; align-items: center; margin-bottom: 20px;">
         <h2 style="margin: 0; color: #333; margin-right: 15px;">
-            Phòng <?php echo $data['room']->full_room_name ?? '---'; ?>
+            Phòng <?php echo e($data['room']->full_room_name ?? '---'); ?>
         </h2>
         <span style="background: #e3f2fd; color: #0d47a1; padding: 5px 12px; border-radius: 20px; font-weight: bold; font-size: 0.9em;">
             <?php echo ($data['room']->status ?? '') == 'rented' ? 'Đang thuê' : 'Trống'; ?>
@@ -109,17 +109,17 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
         <div class="col-left">
             <div class="box-card" style="border-left: 5px solid #333;">
                 <div class="box-header"><span><i class="fas fa-users"></i> Thông tin cư dân</span>
-                    <?php if(!empty($data['head'])): ?><a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['head']->id; ?>?building_id=<?php echo $data['room']->building_id; ?>" style="font-size: 0.8em; background: #eee; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; text-decoration: none; color: #333;"><i class="fas fa-edit"></i> Cập nhật</a><?php endif; ?>
+                    <?php if(!empty($data['head'])): ?><a href="<?php echo URLROOT; ?>/residents/edit/<?php echo e($data['head']->id); ?>?building_id=<?php echo e($data['room']->building_id); ?>" style="font-size: 0.8em; background: #eee; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; text-decoration: none; color: #333;"><i class="fas fa-edit"></i> Cập nhật</a><?php endif; ?>
                 </div>
                 <?php if(!empty($data['head'])): ?>
                     <div style="display: flex; gap: 15px;">
                         <div style="width: 50px; height: 50px; background: #f0f0f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5em; color: #999;"><i class="fas fa-user"></i></div>
-                        <div><div style="font-weight: bold; font-size: 1.1em;"><?php echo $data['head']->fullname; ?> <span style="font-size: 0.7em; background: #28a745; color: white; padding: 2px 5px; border-radius: 4px;">Chủ hộ</span></div><div style="color: #555; margin-top: 3px;"><i class="fas fa-phone"></i> <?php echo $data['head']->phone; ?></div><div style="color: #777; font-size: 0.9em;"><i class="far fa-envelope"></i> <?php echo $data['head']->email; ?></div></div>
+                        <div><div style="font-weight: bold; font-size: 1.1em;"><?php echo e($data['head']->fullname); ?> <span style="font-size: 0.7em; background: #28a745; color: white; padding: 2px 5px; border-radius: 4px;">Chủ hộ</span></div><div style="color: #555; margin-top: 3px;"><i class="fas fa-phone"></i> <?php echo e($data['head']->phone); ?></div><div style="color: #777; font-size: 0.9em;"><i class="far fa-envelope"></i> <?php echo e($data['head']->email); ?></div></div>
                     </div>
                     <?php if(!empty($data['residents'])): ?>
                         <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
                             <?php foreach($data['residents'] as $res): if($res->id == $data['head']->id) continue; ?>
-                                <div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.9em;"><span>- <?php echo $res->fullname; ?></span><span style="color: #666;"><?php echo $res->phone; ?></span></div>
+                                <div style="display: flex; justify-content: space-between; margin-top: 5px; font-size: 0.9em;"><span>- <?php echo e($res->fullname); ?></span><span style="color: #666;"><?php echo e($res->phone); ?></span></div>
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
@@ -128,19 +128,20 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
              <div class="box-card" style="border-left: 5px solid #0d6efd;">
                 <div class="box-header"><span style="color: #0d6efd;"><i class="fas fa-tint"></i> Quản lý Nước T<?php echo date('m'); ?></span></div>
                 <form action="<?php echo URLROOT; ?>/residents/save_utility" method="POST">
-                    <input type="hidden" name="room_id" value="<?php echo $data['room']->id ?? ''; ?>">
-                    <input type="hidden" name="month" value="<?php echo $data['utility']['month'] ?? date('Y-m'); ?>">
+                    <?php Csrf::field(); ?>
+                    <input type="hidden" name="room_id" value="<?php echo e($data['room']->id ?? ''); ?>">
+                    <input type="hidden" name="month" value="<?php echo e($data['utility']['month'] ?? date('Y-m')); ?>">
                     <input type="hidden" name="elec_old" value="0"><input type="hidden" name="elec_new" value="0"><input type="hidden" name="water_old" value="0">
                     <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 15px;">
-                        <div style="flex: 1;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Số nước dùng:</label><div class="input-wrapper"><input type="number" name="water_new" value="<?php echo $data['utility']['usage_water'] ?? 0; ?>" class="form-control" style="border-color: #0d6efd; color: #0d6efd; font-weight: bold; font-size: 1.1em;"><span class="input-unit">m³</span></div></div>
+                        <div style="flex: 1;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Số nước dùng:</label><div class="input-wrapper"><input type="number" name="water_new" value="<?php echo e($data['utility']['usage_water'] ?? 0); ?>" class="form-control" style="border-color: #0d6efd; color: #0d6efd; font-weight: bold; font-size: 1.1em;"><span class="input-unit">m³</span></div></div>
                         <button type="submit" style="height: 38px; width: 50px; background: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center;"><i class="fas fa-save"></i></button>
                     </div>
                     <div style="background: #f8f9fa; padding: 10px; border-radius: 4px; border: 1px dashed #ccc; margin-bottom: 15px;">
                         <div style="font-size: 0.8em; font-weight: bold; color: #666; margin-bottom: 5px;">Cấu hình Đơn giá (VNĐ):</div>
                         <div style="display: flex; gap: 5px;">
-                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Mức 1</label><input type="number" name="price_lv1" value="<?php echo $data['utility']['prices']['lv1']; ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
-                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Mức 2</label><input type="number" name="price_lv2" value="<?php echo $data['utility']['prices']['lv2']; ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
-                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Ngoài</label><input type="number" name="price_lv3" value="<?php echo $data['utility']['prices']['lv3']; ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
+                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Mức 1</label><input type="number" name="price_lv1" value="<?php echo e($data['utility']['prices']['lv1']); ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
+                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Mức 2</label><input type="number" name="price_lv2" value="<?php echo e($data['utility']['prices']['lv2']); ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
+                            <div style="flex: 1;"><label style="font-size: 0.7em; display: block; color: #888;">Ngoài</label><input type="number" name="price_lv3" value="<?php echo e($data['utility']['prices']['lv3']); ?>" class="form-control" style="padding: 4px; font-size: 0.85em;"></div>
                         </div>
                         <div style="font-size: 0.7em; color: #dc3545; margin-top: 5px; font-style: italic;">* Lưu ý: Thay đổi đơn giá sẽ áp dụng cho toàn bộ tòa nhà.</div>
                     </div>
@@ -150,7 +151,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
                         <thead><tr><th>Mức</th><th style="text-align: center;">SL</th><th style="text-align: right;">Đơn giá</th><th style="text-align: right;">Thành tiền</th></tr></thead>
                         <tbody>
                             <?php foreach($data['utility']['detail_water'] as $row): ?>
-                            <tr><td><?php echo $row['name']; ?></td><td style="text-align: center; font-weight: bold;"><?php echo $row['vol']; ?></td><td style="text-align: right; color: #666;"><?php echo number_format($row['price']); ?></td><td style="text-align: right;"><?php echo number_format($row['total']); ?></td></tr>
+                            <tr><td><?php echo e($row['name']); ?></td><td style="text-align: center; font-weight: bold;"><?php echo e($row['vol']); ?></td><td style="text-align: right; color: #666;"><?php echo number_format($row['price']); ?></td><td style="text-align: right;"><?php echo number_format($row['total']); ?></td></tr>
                             <?php endforeach; ?>
                             <tr><td colspan="3" style="text-align: right;">TỔNG TIỀN NƯỚC:</td><td style="text-align: right; color: #0d6efd; font-size: 1.1em;"><?php echo number_format($data['bill']['water'] ?? 0); ?> đ</td></tr>
                         </tbody>
@@ -163,30 +164,31 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
 
         <div class="col-right">
             <div class="box-card" style="border-left: 5px solid #6f42c1;">
-                <div class="box-header"><span><i class="fas fa-motorcycle"></i> Danh sách Phương tiện</span><span style="font-size: 0.8em; background: #f3e5f5; color: #6f42c1; padding: 2px 8px; border-radius: 10px;"><?php echo count($data['vehicles'] ?? []); ?> xe</span></div>
+                <div class="box-header"><span><i class="fas fa-motorcycle"></i> Danh sách Phương tiện</span><span style="font-size: 0.8em; background: #f3e5f5; color: #6f42c1; padding: 2px 8px; border-radius: 10px;"><?php echo e(count($data['vehicles'] ?? [])); ?> xe</span></div>
                 <?php if(empty($data['vehicles'])): ?><div style="text-align: center; color: #999; padding: 10px; font-style: italic;">Chưa có xe nào.</div><?php else: ?>
                     <table style="width: 100%; border-collapse: collapse; font-size: 0.95em;">
                         <?php foreach($data['vehicles'] as $v): ?>
                         <tr style="border-bottom: 1px dashed #eee;">
-                            <td style="padding: 8px 0;"><?php if($v->vehicle_type == 'motorbike'): ?><i class="fas fa-motorcycle" style="color: #ccc;"></i><?php else: ?><i class="fas fa-car" style="color: #ccc;"></i><?php endif; ?> <b><?php echo $v->license_plate; ?></b> <span style="color:#888; font-size: 0.9em;"> - <?php echo $v->brand; ?></span></td>
+                            <td style="padding: 8px 0;"><?php if($v->vehicle_type == 'motorbike'): ?><i class="fas fa-motorcycle" style="color: #ccc;"></i><?php else: ?><i class="fas fa-car" style="color: #ccc;"></i><?php endif; ?> <b><?php echo e($v->license_plate); ?></b> <span style="color:#888; font-size: 0.9em;"> - <?php echo e($v->brand); ?></span></td>
                             <td style="text-align: right; font-weight: bold; color: #555;"><?php echo number_format($v->parking_fee ?? 0); ?> đ</td>
-                            <td style="text-align: right; color:#666; font-size: 0.9em; padding-left: 10px;"><?php echo $v->basement_name ?? 'Hầm ?'; ?></td>
-                            <td style="text-align: right; width: 20px;"><a href="javascript:void(0)" onclick="openDeleteModal('<?php echo URLROOT; ?>/residents/delete_vehicle/<?php echo $v->id; ?>')" style="color: #dc3545; cursor: pointer;"><i class="fas fa-times"></i></a></td>
+                            <td style="text-align: right; color:#666; font-size: 0.9em; padding-left: 10px;"><?php echo e($v->basement_name ?? 'Hầm ?'); ?></td>
+                            <td style="text-align: right; width: 20px;"><a href="javascript:void(0)" onclick="openDeleteModal('<?php echo URLROOT; ?>/residents/delete_vehicle/<?php echo (int)$v->id; ?>')" style="color: #dc3545; cursor: pointer;"><i class="fas fa-times"></i></a></td>
                         </tr>
                         <?php endforeach; ?>
                     </table>
                 <?php endif; ?>
-                <?php if(!empty($data['head'])): ?><div style="margin-top: 15px; text-align: center;"><a href="<?php echo URLROOT; ?>/residents/edit/<?php echo $data['head']->id; ?>?building_id=<?php echo $data['room']->building_id; ?>#vehicle-section" style="display: block; border: 1px dashed #6f42c1; padding: 8px; color: #6f42c1; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9em;">+ Đăng ký thêm xe</a></div><?php endif; ?>
+                <?php if(!empty($data['head'])): ?><div style="margin-top: 15px; text-align: center;"><a href="<?php echo URLROOT; ?>/residents/edit/<?php echo e($data['head']->id); ?>?building_id=<?php echo e($data['room']->building_id); ?>#vehicle-section" style="display: block; border: 1px dashed #6f42c1; padding: 8px; color: #6f42c1; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9em;">+ Đăng ký thêm xe</a></div><?php endif; ?>
             </div>
            
 
             <div class="box-card" style="border-left: 5px solid #fd7e14;">
                 <div class="box-header"><span style="color: #fd7e14;"><i class="fas fa-building"></i> Phí Quản lý</span></div>
                 <form action="<?php echo URLROOT; ?>/residents/save_management" method="POST">
-                    <input type="hidden" name="room_id" value="<?php echo $data['room']->id ?? ''; ?>">
+                    <?php Csrf::field(); ?>
+                    <input type="hidden" name="room_id" value="<?php echo e($data['room']->id ?? ''); ?>">
                     <div style="display: flex; gap: 10px; align-items: flex-end;">
-                        <div style="flex: 1;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Diện tích (m²):</label><div class="input-wrapper"><input type="number" id="auto_area" value="<?php echo $data['management']['area'] ?? 0; ?>" class="form-control" readonly style="background: #e9ecef; font-weight: bold; color: #555;"></div></div>
-                        <div style="flex: 1.2;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Đơn giá/m²:</label><div class="input-wrapper"><input type="number" name="management_price" id="auto_price" value="<?php echo $data['management']['price'] ?? 6000; ?>" class="form-control" style="border-color: #fd7e14; color: #fd7e14; font-weight: bold;" oninput="calculateManagementFee()"><span class="input-unit">đ</span></div></div>
+                        <div style="flex: 1;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Diện tích (m²):</label><div class="input-wrapper"><input type="number" id="auto_area" value="<?php echo e($data['management']['area'] ?? 0); ?>" class="form-control" readonly style="background: #e9ecef; font-weight: bold; color: #555;"></div></div>
+                        <div style="flex: 1.2;"><label style="font-size: 0.85em; font-weight: bold; color: #555;">Đơn giá/m²:</label><div class="input-wrapper"><input type="number" name="management_price" id="auto_price" value="<?php echo e($data['management']['price'] ?? 6000); ?>" class="form-control" style="border-color: #fd7e14; color: #fd7e14; font-weight: bold;" oninput="calculateManagementFee()"><span class="input-unit">đ</span></div></div>
                         <button type="submit" style="height: 38px; width: 40px; background: #fd7e14; color: white; border: none; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center;"><i class="fas fa-save"></i></button>
                     </div>
                     <div style="text-align: right; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #eee;"><span style="color: #666; font-size: 0.9em;">Thành tiền:</span><b id="auto_total" style="color: #fd7e14; font-size: 1.2em; margin-left: 5px;"><?php echo number_format($data['management']['total'] ?? 0); ?> đ</b></div>
@@ -198,7 +200,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
                 <?php if(empty($data['registered_services'])): ?><div style="text-align: center; color: #999; font-style: italic; padding: 10px;">Chưa đăng ký.</div>
                 <?php else: ?>
                     <ul style="list-style: none; padding: 0; margin: 0;">
-                        <?php foreach($data['registered_services'] as $sv): ?><li style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 0.95em;"><span><i class="fas fa-check" style="color: #20c997; margin-right: 5px;"></i> <?php echo $sv->name; ?></span><b><?php echo number_format($sv->price); ?></b></li><?php endforeach; ?>
+                        <?php foreach($data['registered_services'] as $sv): ?><li style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 0.95em;"><span><i class="fas fa-check" style="color: #20c997; margin-right: 5px;"></i> <?php echo e($sv->name); ?></span><b><?php echo number_format($sv->price); ?></b></li><?php endforeach; ?>
                     </ul>
                     <div style="text-align: right; margin-top: 10px; font-size: 0.9em; color: #666;">Tổng phí DV: <b style="color: #20c997;"><?php echo number_format($data['bill']['service'] ?? 0); ?> đ</b></div>
                 <?php endif; ?>
@@ -215,11 +217,11 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
     ?>
 
     <div class="bottom-section-bill">
-        <div class="box-card" style="border-left: 8px solid <?php echo $border_color; ?>; background: <?php echo $bg_color; ?>;">
+        <div class="box-card" style="border-left: 8px solid <?php echo e($border_color); ?>; background: <?php echo e($bg_color); ?>;">
             <div class="box-header">
-                <span style="color: <?php echo $border_color; ?>; font-size: 1.3em;">
-                    <i class="fas <?php echo $status_icon; ?>"></i> 
-                    HÓA ĐƠN T<?php echo date('m/Y'); ?> - <?php echo $status_text; ?>
+                <span style="color: <?php echo e($border_color); ?>; font-size: 1.3em;">
+                    <i class="fas <?php echo e($status_icon); ?>"></i> 
+                    HÓA ĐƠN T<?php echo date('m/Y'); ?> - <?php echo e($status_text); ?>
                 </span>
                 
                 <div style="display: flex; gap: 10px;">
@@ -254,7 +256,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
 
             <div class="bill-total-area">
                 <span class="bill-total-text">TỔNG CỘNG PHẢI THU:</span>
-                <span class="bill-total-num" style="color: <?php echo $border_color; ?>;">
+                <span class="bill-total-num" style="color: <?php echo e($border_color); ?>;">
                     <?php echo number_format($data['bill']['total'] ?? 0); ?> đ
                 </span>
             </div>
@@ -271,8 +273,8 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
                 <div class="receipt-title">PHIẾU THU TIỀN NHÀ</div>
                 <div style="text-align: center; color: #666; margin-bottom: 20px; font-style: italic;">Tháng <?php echo date('m/Y'); ?></div>
                 
-                <div class="receipt-line"><span>Phòng:</span> <b><?php echo $data['room']->full_room_name; ?></b></div>
-                <div class="receipt-line"><span>Khách thuê:</span> <b><?php echo $data['head']->fullname ?? 'Khách'; ?></b></div>
+                <div class="receipt-line"><span>Phòng:</span> <b><?php echo e($data['room']->full_room_name); ?></b></div>
+                <div class="receipt-line"><span>Khách thuê:</span> <b><?php echo e($data['head']->fullname ?? 'Khách'); ?></b></div>
                 
                 <div class="receipt-line header">CHI TIẾT THANH TOÁN</div>
                 
@@ -285,7 +287,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
                 
                 <div class="receipt-total">TỔNG: <?php echo number_format($data['bill']['total']); ?> VNĐ</div>
                 <div style="margin-top: 30px; font-size: 0.85em; font-style: italic; color: #666;">
-                    * Nội dung CK: <b><?php echo $memo; ?></b>
+                    * Nội dung CK: <b><?php echo e($memo); ?></b>
                 </div>
             </div>
             
@@ -309,13 +311,14 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
             <span onclick="document.getElementById('serviceAssignModal').style.display='none'" style="cursor: pointer; font-size: 1.5em;">&times;</span>
         </div>
         <form action="<?php echo URLROOT; ?>/residents/save_services" method="POST">
-            <input type="hidden" name="room_id" value="<?php echo $data['room']->id ?? ''; ?>">
+            <?php Csrf::field(); ?>
+            <input type="hidden" name="room_id" value="<?php echo e($data['room']->id ?? ''); ?>">
             <div style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;">
                 <?php if(empty($data['all_services'])): ?><p style="color: #999; text-align: center;">Chưa có dịch vụ nào.</p>
                 <?php else: ?><table style="width: 100%;"><?php foreach($data['all_services'] as $sv): 
                     $is_checked = '';
                     if(!empty($data['registered_services'])) { foreach($data['registered_services'] as $reg) { if($reg->id == $sv->id) { $is_checked = 'checked'; break; } } }
-                ?><tr style="border-bottom: 1px solid #f0f0f0;"><td style="padding: 10px 0; width: 30px;"><input type="checkbox" name="services[]" value="<?php echo $sv->id; ?>" <?php echo $is_checked; ?> style="transform: scale(1.3); cursor: pointer;"></td><td style="padding: 10px 0; font-weight: bold; color: #333;"><?php echo $sv->name; ?></td><td style="padding: 10px 0; text-align: right; color: #28a745; font-weight: bold;"><?php echo number_format($sv->price); ?></td></tr><?php endforeach; ?></table><?php endif; ?>
+                ?><tr style="border-bottom: 1px solid #f0f0f0;"><td style="padding: 10px 0; width: 30px;"><input type="checkbox" name="services[]" value="<?php echo e($sv->id); ?>" <?php echo e($is_checked); ?> style="transform: scale(1.3); cursor: pointer;"></td><td style="padding: 10px 0; font-weight: bold; color: #333;"><?php echo e($sv->name); ?></td><td style="padding: 10px 0; text-align: right; color: #28a745; font-weight: bold;"><?php echo number_format($sv->price); ?></td></tr><?php endforeach; ?></table><?php endif; ?>
             </div>
             <div style="text-align: right;"><button type="submit" class="btn-save" style="background: #CF4B00; color: white; padding: 10px 25px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">Lưu thay đổi</button></div>
         </form>
@@ -327,7 +330,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
         <div style="margin-bottom: 15px; font-size: 3em; color: #dc3545;"><i class="fas fa-exclamation-circle"></i></div>
         <h3 style="margin: 0 0 10px; color: #333;">Xác nhận xóa?</h3>
         <p style="color: #666; margin-bottom: 25px;">Bạn có chắc chắn muốn xóa phương tiện này khỏi hệ thống không?</p>
-        <div style="display: flex; justify-content: center; gap: 10px;"><button onclick="closeDeleteModal()" class="btn-cancel" style="padding: 10px 20px; background: #eee; border: none; border-radius: 6px; cursor: pointer;">Hủy bỏ</button><a id="btnConfirmDelete" href="#" class="btn-confirm" style="padding: 10px 20px; background: #dc3545; color: white; border: none; border-radius: 6px; text-decoration: none; font-weight: bold;">Đồng ý Xóa</a></div>
+        <div style="display: flex; justify-content: center; gap: 10px;"><button onclick="closeDeleteModal()" class="btn-cancel" style="padding: 10px 20px; background: #eee; border: none; border-radius: 6px; cursor: pointer;">Hủy bỏ</button><form id="deleteVehicleForm" method="post" style="margin:0;"><?php Csrf::field(); ?><button type="submit" style="padding: 10px 20px; background: #dc3545; color: white; border: none; border-radius: 6px; text-decoration: none; font-weight: bold; cursor: pointer; width: auto;">Đồng ý Xóa</button></form></div>
     </div>
 </div>
 
@@ -335,9 +338,10 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
     <div class="modal-content" style="width: 450px; text-align: center;">
         
         <form action="<?php echo URLROOT; ?>/residents/confirm_payment" method="POST">
-            <input type="hidden" name="room_id" value="<?php echo $data['room']->id; ?>">
-            <input type="hidden" name="month" value="<?php echo $data['utility']['month']; ?>">
-            <input type="hidden" name="total_money" value="<?php echo $data['bill']['total']; ?>">
+            <?php Csrf::field(); ?>
+            <input type="hidden" name="room_id" value="<?php echo e($data['room']->id); ?>">
+            <input type="hidden" name="month" value="<?php echo e($data['utility']['month']); ?>">
+            <input type="hidden" name="total_money" value="<?php echo e($data['bill']['total']); ?>">
 
             <div style="margin-bottom: 15px; font-size: 3em; color: #28a745;">
                 <i class="fas fa-check-circle"></i>
@@ -359,7 +363,7 @@ $memo = "{$resident_name} _ {$room_num} _ T{$bill_date}";
 </div>
 
 <script>
-    function openDeleteModal(url) { document.getElementById('btnConfirmDelete').href = url; document.getElementById('deleteConfirmModal').style.display = 'flex'; }
+    function openDeleteModal(url) { document.getElementById('deleteVehicleForm').action = url; document.getElementById('deleteConfirmModal').style.display = 'flex'; }
     function closeDeleteModal() { document.getElementById('deleteConfirmModal').style.display = 'none'; }
     
     window.onclick = function(event) {

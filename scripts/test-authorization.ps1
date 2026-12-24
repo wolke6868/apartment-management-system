@@ -165,7 +165,7 @@ try {
         @('/residents/save_services', @{ room_id = '1' }), @('/residents/save_management', @{ room_id = '1'; management_price = '1' }),
         @('/residents/edit/1', $null), @('/residents/edit/1', $resident), @('/residents/delete/1', @{}), @('/residents/unassign/1', @{}),
         @('/residents/add_vehicle', @{ resident_id = '1'; building_id = '1'; basement_id = '1'; vehicle_type = 'car'; license_plate = 'X-1'; brand = 'x' }),
-        @('/residents/delete_vehicle/1', $null),
+        @('/residents/delete_vehicle/1', @{}),
         @('/residents/link_building', @{ resident_id = '1'; building_id = '1' }),
         @('/services?building_id=1', $null), @('/services/add', @{ building_id = '1'; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
         @('/services/update', @{ building_id = '1'; id = '1'; name = 'X'; description = 'x'; price = '1'; unit = 'x' }),
@@ -228,7 +228,7 @@ try {
             @('/residents/add_vehicle', @{ resident_id = "$($s.or)"; building_id = "$($s.ob)"; basement_id = "$($s.obs)"; vehicle_type = 'car'; license_plate = 'X-3'; brand = 'x' }),
             @('/residents/add_vehicle', @{ resident_id = "$($s.or)"; building_id = "$($s.myb)"; basement_id = "$($s.mybs)"; vehicle_type = 'car'; license_plate = 'X-4'; brand = 'x' }),
             @('/residents/add_vehicle', @{ resident_id = "$($s.myres)"; building_id = "$($s.myb)"; basement_id = "$($s.obs)"; vehicle_type = 'car'; license_plate = 'X-5'; brand = 'x' }),
-            @("/residents/delete_vehicle/$($s.ov)", $null),
+            @("/residents/delete_vehicle/$($s.ov)", @{}),
             @("/residents/get_vehicles_json/$($s.or)", $null),
             @('/residents/link_building', @{ resident_id = "$($s.or)"; building_id = "$($s.myb)" }),
             @('/residents/link_building', @{ resident_id = "$($s.myres)"; building_id = "$($s.ob)" }),
@@ -272,7 +272,8 @@ try {
     foreach ($w in $admin, $mgrA) {
         foreach ($p in '/residents/detail/999999', '/residents/detail/abc', '/apartments/edit/999999', '/apartments/edit/1abc', '/residents/edit/999999',
                        '/residents?building_id=999999', '/services?building_id=1%27', '/apartments/basement?building_id=999999',
-                       '/residents/get_vehicles_json/999999', '/residents/delete_vehicle/999999') { Test-Deny $c0 $w 404 $p $null }
+                       '/residents/get_vehicles_json/999999') { Test-Deny $c0 $w 404 $p $null }
+        Test-Deny $c0 $w 404 '/residents/delete_vehicle/999999' @{}
     }
     Test-Deny $c0 $admin 404 '/managers/edit/1' $null
     Test-Deny $c0 $admin 404 '/managers/delete/1' @{}
@@ -332,7 +333,7 @@ try {
     Test-Write $g $mgrA 'own unassign resident' '/residents/unassign/90' @{ return_room = '3' } 'SELECT COUNT(*) FROM apartments WHERE resident_id=90' '0'
     $ref = @{ Referer = "$Base/residents?building_id=1" }
     Test-Write $g $mgrA 'own add vehicle' '/residents/add_vehicle' @{ resident_id = '1'; building_id = '1'; basement_id = '1'; vehicle_type = 'car'; license_plate = 'AUTHZ-A'; brand = 'x' } "SELECT COUNT(*) FROM vehicles WHERE license_plate='AUTHZ-A'" '1' $ref
-    Test-Write $g $mgrA 'own delete vehicle' '/residents/delete_vehicle/1' $null 'SELECT COUNT(*) FROM vehicles WHERE id=1' '0' $ref
+    Test-Write $g $mgrA 'own delete vehicle' '/residents/delete_vehicle/1' @{} 'SELECT COUNT(*) FROM vehicles WHERE id=1' '0' $ref
     Test-Write $g $mgrA 'own add resident' '/residents/add?building_id=1' (With $resident @{ phone = '0000000777'; id_card = 'TEST00000777'; email = 'n@example.test' }) "SELECT rb.building_id FROM resident_building rb JOIN residents r ON r.id=rb.resident_id WHERE r.phone='0000000777'" '1'
     Test-Write $g $mgrA 'own import' '/residents/import' @{ return_building = '1' } "SELECT COUNT(*) FROM residents WHERE phone='0000000778'" '1' $null (New-Csv '0000000778' 'TEST00000778')
 

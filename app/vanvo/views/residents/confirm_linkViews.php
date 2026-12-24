@@ -8,7 +8,7 @@
         <?php Csrf::field(); ?>
         <input type="hidden" name="resident_id" value="<?php echo (int)$data['resident']->id; ?>">
         <input type="hidden" name="building_id" value="<?php echo (int)$data['building']->id; ?>">
-        <input type="hidden" name="apartment_id" value="<?php echo $data['apartment_id'] ? (int)$data['apartment_id'] : ''; ?>">
+        <input type="hidden" name="apartment_id" value="<?php echo e($data['apartment_id'] ? (int)$data['apartment_id'] : ''); ?>">
         <button type="submit">Liên kết hồ sơ này</button>
     </form>
     <p><a href="<?php echo URLROOT; ?>/residents?building_id=<?php echo (int)$data['building']->id; ?>">Hủy</a></p>

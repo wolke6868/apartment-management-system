@@ -26,19 +26,20 @@
             <i class="fas fa-arrow-left"></i> Quay lại danh sách
         </a>
         
-        <form action="<?php echo URLROOT; ?>/managers/delete/<?php echo $data['manager']->id; ?>" method="post" class="delete-form">
+        <form action="<?php echo URLROOT; ?>/managers/delete/<?php echo e($data['manager']->id); ?>" method="post" class="delete-form">
+            <?php Csrf::field(); ?>
             <button type="submit" class="btn2" style="background: #dc3545; color: white; border: none;">
                 <i class="fas fa-trash"></i> Xóa Manager này
             </button>
         </form>
-        <form action="<?php echo URLROOT; ?>/managers/reset_password/<?php echo $data['manager']->id; ?>" method="post"
+        <form action="<?php echo URLROOT; ?>/managers/reset_password/<?php echo e($data['manager']->id); ?>" method="post"
               onsubmit="return confirm('Cấp mật khẩu tạm thời mới? Mật khẩu cũ sẽ hết hiệu lực.');">
             <?php Csrf::field(); ?>
             <button type="submit" class="btn2"><i class="fas fa-key"></i> Cấp mật khẩu tạm</button>
         </form>
     </div>
 
-    <form action="<?php echo URLROOT; ?>/managers/update/<?php echo $data['manager']->id; ?>" method="post" enctype="multipart/form-data">
+    <form action="<?php echo URLROOT; ?>/managers/update/<?php echo e($data['manager']->id); ?>" method="post" enctype="multipart/form-data">
         <?php Csrf::field(); ?>
         
         <div style="display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap;">
@@ -52,7 +53,7 @@
                     <?php 
                         $avatarPath = MediaStorage::avatarUrl($data['manager']->id, $data['manager']->avatar);
                     ?>
-                    <img src="<?php echo $avatarPath; ?>" alt="Avatar" class="avatar-preview" id="previewImg">
+                    <img src="<?php echo e($avatarPath); ?>" alt="Avatar" class="avatar-preview" id="previewImg">
                     <br>
                     <label for="avatarInp" style="cursor: pointer; color: #007bff; font-weight: bold;">
                         <i class="fas fa-camera"></i> Đổi ảnh đại diện
@@ -62,15 +63,15 @@
 
                 <div class="form-group">
                     <label>Họ và Tên</label>
-                    <input type="text" name="fullname" value="<?php echo $data['manager']->fullname; ?>" required>
+                    <input type="text" name="fullname" value="<?php echo e($data['manager']->fullname); ?>" required>
                 </div>
                 <div class="form-group">
                     <label>SĐT (Đăng nhập)</label>
-                    <input type="text" name="phone" value="<?php echo $data['manager']->phone; ?>" required>
+                    <input type="text" name="phone" value="<?php echo e($data['manager']->phone); ?>" required>
                 </div>
                 <div class="form-group">
                     <label>Email</label>
-                    <input type="text" name="email" value="<?php echo $data['manager']->email; ?>" required>
+                    <input type="text" name="email" value="<?php echo e($data['manager']->email); ?>" required>
                 </div>
             </div>
 
@@ -91,10 +92,10 @@
                             $checked = in_array($b->id, $data['assigned_ids']) ? 'checked' : '';
                         ?>
                         <div class="building-item">
-                            <input type="checkbox" name="buildings[]" value="<?php echo $b->id; ?>" id="b_<?php echo $b->id; ?>" <?php echo $checked; ?>>
-                            <label for="b_<?php echo $b->id; ?>">
-                                <?php echo $b->name; ?> 
-                                <span style="font-weight: normal; font-size: 0.85em; color: #888;">- <?php echo $b->address; ?></span>
+                            <input type="checkbox" name="buildings[]" value="<?php echo e($b->id); ?>" id="b_<?php echo e($b->id); ?>" <?php echo e($checked); ?>>
+                            <label for="b_<?php echo e($b->id); ?>">
+                                <?php echo e($b->name); ?> 
+                                <span style="font-weight: normal; font-size: 0.85em; color: #888;">- <?php echo e($b->address); ?></span>
                             </label>
                         </div>
                     <?php endforeach; ?>

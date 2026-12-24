@@ -86,10 +86,10 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
             
             <div class="form-header">
                 <h2><i class="fas fa-edit"></i> Chỉnh sửa Căn hộ</h2>
-                <p>Cập nhật thông tin chi tiết cho: <b><?php echo $data['apartment']->full_room_name; ?></b></p>
+                <p>Cập nhật thông tin chi tiết cho: <b><?php echo e($data['apartment']->full_room_name); ?></b></p>
             </div>
 
-            <form action="<?php echo URLROOT; ?>/apartments/edit/<?php echo $data['apartment']->id; ?>" method="post">
+            <form action="<?php echo URLROOT; ?>/apartments/edit/<?php echo e($data['apartment']->id); ?>" method="post">
                 <?php Csrf::field(); ?>
                 
                 <div class="form-row">
@@ -105,14 +105,14 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                     </div>
                     <div class="form-group">
                         <label class="form-label">Diện tích (m²)</label>
-                        <input type="number" name="area" value="<?php echo $data['apartment']->area; ?>" class="form-control" step="0.01">
+                        <input type="number" name="area" value="<?php echo e($data['apartment']->area); ?>" class="form-control" step="0.01">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label" style="color: #28a745;">Giá thuê (VNĐ)</label>
-                        <input type="number" name="rent_price" value="<?php echo $data['apartment']->rent_price; ?>" class="form-control" style="font-weight: bold; color: #28a745;">
+                        <input type="number" name="rent_price" value="<?php echo e($data['apartment']->rent_price); ?>" class="form-control" style="font-weight: bold; color: #28a745;">
                     </div>
                     
                     <div class="form-group">
@@ -159,7 +159,7 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] != 'manager') {
                 </div>
 
                 <div class="btn-group">
-                    <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo $data['apartment']->building_id; ?>" class="btn-cancel">
+                    <a href="<?php echo URLROOT; ?>/apartments?building_id=<?php echo e($data['apartment']->building_id); ?>" class="btn-cancel">
                         <i class="fas fa-times"></i> Hủy bỏ
                     </a>
                     <button type="submit" class="btn-submit">

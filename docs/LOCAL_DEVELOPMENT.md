@@ -170,6 +170,14 @@ E:\xampp\php\php.exe scripts\check-media-storage.php
 
 Test form trên Edge headless (chỉ `127.0.0.1`) và kiểm tra media chỉ đọc.
 
+```powershell
+.\scripts\test-csrf.ps1
+.\scripts\test-xss.ps1
+.\scripts\test-browser-security.ps1
+```
+
+Test method, CSRF, XSS và header, xem [HTTP_SECURITY.md](HTTP_SECURITY.md). Cả ba **nạp lại seed**.
+
 **Giới hạn của Apache test:** `display_errors` tắt (xem lỗi trong `.runtime\logs\php-error.log`), `upload_max_filesize` 5M, `post_max_size` 8M, vượt thì HTTP 413. Sau khi đổi `httpd-test.conf` phải khởi động lại Apache test. Chi tiết, sao lưu và khôi phục media: [UPLOAD_SECURITY.md](UPLOAD_SECURITY.md).
 
 Ảnh upload được lưu ở `.local\media\` (đổi bằng `.local\media.ini`, mẫu `config\media.ini.example`). Sao lưu thư mục này cùng với database. PHP cần extension `fileinfo`, `gd`, `exif`.
@@ -191,8 +199,7 @@ Phân quyền và quyền theo tòa nhà đã được sửa, xem [AUTHORIZATION
 
 - `/apartments/dashboard/{id}` lỗi fatal: `ResidentModels::getResidentsByRoom()` không tồn tại.
 - Dashboard cư dân hiển thị dữ liệu ghi cứng, không đọc database.
-- CSRF chưa đầy đủ ở các module ngoài xác thực.
-- **GET làm thay đổi dữ liệu:** `/apartments/basement` (tạo hầm), `/residents/delete_vehicle/{id}` (xóa xe).
+- Trang phân công quản lý không hiện nút gỡ; xem mục 9 của [HTTP_SECURITY.md](HTTP_SECURITY.md).
 - `HomeControllers` không tự kiểm tra kết nối; thông báo "thành công" chỉ có nghĩa là trang không dừng vì lỗi.
 
 ## 11. Giới hạn của môi trường test
