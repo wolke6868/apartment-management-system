@@ -142,7 +142,7 @@ Migration không điền `issued_at` hay snapshot cho dòng cũ và không đổ
 - Chỉ số nước cũ không khớp kỳ trước: hiển thị cảnh báo, không tự sửa. Chỉ sửa được kỳ hiện tại chưa phát
   hành và chưa thu.
 
-## 7. Chưa hỗ trợ và đề xuất chờ phê duyệt
+## 7. Chưa hỗ trợ và đề xuất
 
 Chưa hỗ trợ: hủy hoặc phát hành lại hóa đơn; hủy xác nhận thu; phát hành cho kỳ đã qua (kỳ không phát hành
 kịp thì không có hóa đơn); ghi số lượng sử dụng dịch vụ; nhiều người trong một hộ; phí xe khi một người đứng

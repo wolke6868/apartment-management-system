@@ -32,7 +32,7 @@ foreach ($m in $pending) {
         # a bill of a missing apartment would block the foreign key: report it, change nothing
         $orphan = [string](Invoke-TestSql "SELECT IFNULL(GROUP_CONCAT(b.id ORDER BY b.id),'') FROM bills b LEFT JOIN apartments a ON a.id=b.room_id WHERE a.id IS NULL" $db)
         if ($orphan -and $orphan -ne 'NULL') {
-            throw "Stopped before $($m.BaseName). Bills of a missing apartment (bill ids): $orphan. Resolve with the Lead; nothing was changed or deleted."
+            throw "Stopped before $($m.BaseName). Bills of a missing apartment (bill ids): $orphan. Resolve manually; nothing was changed or deleted."
         }
     }
     $before = Get-UsersDigest

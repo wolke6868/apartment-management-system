@@ -179,7 +179,7 @@ Xem [database/migrations/README.md](../database/migrations/README.md).
 2. `.\scripts\migrate-db.ps1` (chỉ chạy trên instance test; bỏ qua migration đã áp dụng; dừng ở lỗi đầu tiên).
 3. `.\scripts\seed-db.ps1` nếu muốn nạp lại dữ liệu demo.
 
-Không thu `password` về `varchar(32)` khi đã có hash mới. Rollback phá hủy dữ liệu cần được phê duyệt.
+Không thu `password` về `varchar(32)` khi đã có hash mới. Không rollback theo cách làm mất dữ liệu khi chưa sao lưu và cân nhắc kỹ.
 
 ## 12. Cách kiểm thử
 

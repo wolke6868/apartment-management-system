@@ -1,4 +1,4 @@
-# Security review giai đoạn P0 (ngày 2026-12-24)
+# Security review đợt tăng cường bảo mật (ngày 2026-12-24)
 
 Tài liệu ghi lại một đợt rà soát nội bộ, trên môi trường thử nghiệm local với dữ liệu giả. **Nó không chứng minh ứng dụng an toàn** và không thay cho kiểm thử độc lập. Ứng dụng **chưa sẵn sàng cho production**.
 
@@ -28,7 +28,7 @@ Tài liệu ghi lại một đợt rà soát nội bộ, trên môi trường th
 
 ## 3. Kết quả test
 
-Bảng dưới là kết quả tại mốc `p0-security-reviewed-v1`. Kết quả sau phần sửa nghiệp vụ (PROMPT 011) ở mục 8.
+Bảng dưới là kết quả khi kết thúc đợt tăng cường bảo mật. Kết quả sau các cải tiến nghiệp vụ hóa đơn ở mục 8.
 
 | Bộ | Pass | Fail | Blocked | Ghi chú |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Ngoài các dòng nêu trên, PHP error log không có cảnh báo hay lỗi m�
 
 Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 
-### Đã khắc phục trong giai đoạn P0
+### Đã khắc phục trong đợt tăng cường bảo mật
 
 - Phân quyền theo vai trò và đối tượng; xác thực và phiên; upload và ảnh riêng tư; CSRF; ghi dữ liệu bằng `GET`; XSS đã biết. Chi tiết ở các tài liệu ở mục 2.
 
@@ -96,15 +96,15 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 5. Mật khẩu database riêng, quyền tối thiểu; kế hoạch sao lưu database và kho ảnh cùng thời điểm.
 6. Migration database theo [AUTHENTICATION.md](AUTHENTICATION.md), sau khi đối chiếu schema thật.
 
-## 7. Điều kiện bắt buộc trước khi công khai trên GitHub
+## 7. Danh mục kiểm tra trước khi công khai mã nguồn
 
-1. Lỗi toàn vẹn hóa đơn đã sửa và có test (PROMPT 011, [BILLING_LOGIC.md](BILLING_LOGIC.md)); chờ review.
+1. Lỗi toàn vẹn hóa đơn đã sửa và có test ([BILLING_LOGIC.md](BILLING_LOGIC.md)).
 2. Quét lại bí mật và dữ liệu cá nhân trên toàn bộ lịch sử. Lần quét ngày 2026-12-24 không tìm thấy bí mật cục bộ nào trong lịch sử; không cần viết lại lịch sử.
-3. Chọn giấy phép cho dự án và giữ nguyên thông báo bản quyền bên thứ ba.
+3. Quyết định về giấy phép (hiện không cấp giấy phép mã nguồn mở, xem README) và giữ nguyên thông báo bản quyền bên thứ ba.
 4. Tra lại advisory của thư viện.
 5. README nói rõ đây là bản demo portfolio, không dùng cho production.
 
-## 8. Sau phần sửa nghiệp vụ (PROMPT 011, 2026-12-24)
+## 8. Sau các cải tiến nghiệp vụ hóa đơn (2026-12-24)
 
 | Bộ | Pass | Fail | Blocked |
 |---|---|---|---|
@@ -122,6 +122,6 @@ Không phát hiện lỗi mức Critical trong phạm vi đã rà.
 | `test-billing.ps1` (mới) | 125 | 0 | |
 | `test-business-logic.ps1` (mới) | 54 | 0 | |
 
-Kết quả sau PROMPT 011B ở [BILLING_LOGIC.md](BILLING_LOGIC.md) và báo cáo nghiệm thu.
+Các bổ sung tiếp theo cho nghiệp vụ hóa đơn được mô tả trong [BILLING_LOGIC.md](BILLING_LOGIC.md).
 
 Một số ca cũ dựa trên hành vi đã đổi nên được sửa: đơn giá nước theo tòa, khóa kỳ đã thu, không gán vào phòng bảo trì, số tiền do server tính.

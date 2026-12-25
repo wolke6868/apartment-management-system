@@ -222,7 +222,7 @@ try {
     $v = Val "SELECT id FROM vehicles WHERE license_plate='ZZFX-ADM'"
     Op $g $admin 'delete vehicle' "/residents/delete_vehicle/$v" @{} (Vehicle 'ZZFX-ADM') '0' '/residents'
     Op $g $admin 'unassign apartment' "/residents/unassign/$ra" @{ return_room = $a1 } "SELECT CONCAT(IFNULL(resident_id,'none'),'|',status) FROM apartments WHERE id=$a1" 'none|available'
-    # Lead decision 5: a building relation must exist first; the existing add-resident flow creates it.
+    # Design decision: a building relation must exist first; the existing add-resident flow creates it.
     Deny $g $admin 'cannot assign a resident to a building without a link' '/residents/assign_direct' @{ resident_id = $ra; apartment_id = $c1 }
     # 007: the add form only offers the existing profile; linking is a separate explicit request
     $before = Get-Sum

@@ -174,10 +174,10 @@ Kết quả ngày 2026-12-24 (sau phần xác thực; số liệu lịch sử, k
 | `test-upload-security.ps1` | 239 PASS, 1 BLOCKED |
 | `smoke-test.ps1` | 38 PASS, 2 FAIL (T15, T42) |
 
-## 8. Quyết định đã phê duyệt (Lead Agent, PROMPT 006B)
+## 8. Quyết định thiết kế về phân quyền
 
 1. Người đã đăng nhập nhưng thiếu quyền nhận 403.
-2. Đơn giá nước toàn hệ thống chỉ admin sửa; manager chỉ đọc. Đơn giá theo từng tòa để P1.
+2. Đơn giá nước toàn hệ thống chỉ admin sửa; manager chỉ đọc. Đơn giá theo từng tòa được bổ sung ở đợt cải tiến hóa đơn sau đó.
 3. Manager chỉ sửa, xóa cư dân khi quản lý tất cả tòa liên quan.
 4. Manager không tự thêm hoặc chuyển cư dân từ tòa ngoài phạm vi.
 5. Admin chỉ gán phòng khi cư dân đã có quan hệ với tòa.
@@ -193,7 +193,7 @@ Bảo mật:
 - Chưa có quy trình xác minh danh tính khi liên kết hồ sơ cư dân.
 - Form thêm cư dân cho phép email trùng tài khoản khác (tạo tài khoản mới, không liên kết).
 
-Nghiệp vụ: các lỗi hóa đơn, chỉ số nước, biển số trùng và dashboard căn hộ đã sửa ở PROMPT 011, xem [BILLING_LOGIC.md](BILLING_LOGIC.md). Còn lại:
+Nghiệp vụ: các lỗi hóa đơn, chỉ số nước, biển số trùng và dashboard căn hộ đã sửa trong đợt cải tiến hóa đơn, xem [BILLING_LOGIC.md](BILLING_LOGIC.md). Còn lại:
 
 - Cổng cư dân (chỉ đọc) đã thay dữ liệu ghi cứng, xem [RESIDENT_PORTAL.md](RESIDENT_PORTAL.md).
 - Import cư dân không có ngày sinh hoặc CCCD hợp lệ thì dòng đó thất bại (được đếm, không để lại tài khoản).

@@ -205,7 +205,7 @@ Measures implemented in the code. They have been checked by the project's own te
 |---|---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers and request lifecycle | English |
 | [DATABASE_ERD.md](docs/DATABASE_ERD.md) | entity-relationship diagrams | English |
-| [PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) | summary, design decisions, discussion questions | English |
+| [PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) | summary, design decisions, discussion topics | English |
 | [LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) | installation and troubleshooting | Vietnamese |
 | [TESTING.md](docs/TESTING.md) | test suites | Vietnamese |
 | [AUTHENTICATION.md](docs/AUTHENTICATION.md), [AUTHORIZATION.md](docs/AUTHORIZATION.md) | accounts, sessions, permissions | Vietnamese |

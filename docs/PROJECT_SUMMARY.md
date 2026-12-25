@@ -4,17 +4,17 @@
 
 Apartment Management System is a server-rendered web application for managing apartment buildings: units, residents, parking, services, water meters and monthly invoices. It has three roles (administrator, building manager, resident) and is written in PHP without a framework, using a custom MVC structure, PDO and MariaDB. It runs locally with demo data and is not a production system.
 
-## About contribution
+## Development notes
 
-The repository starts from an existing application, which was then hardened, corrected and documented. The commits in this history carry an AI co-author trailer (`Co-Authored-By: Claude`). Before using any bullet below on a CV, keep only the work you did or directed yourself and can explain, and describe the AI assistance honestly if asked.
+This is an individual academic project. The Git history starts from an existing version of the application, which was then hardened, corrected and documented with the help of an AI coding assistant; the commits carry a `Co-Authored-By: Claude` trailer.
 
-## CV bullet candidates
+## Highlights
 
-- Built a role-based apartment management application (admin, manager, resident) in framework-less PHP with a custom MVC router, PDO and MariaDB (17 tables).
-- Implemented authorization at route, role, object and building level, with CSRF protection on every state-changing request.
-- Reworked authentication: Argon2id hashing, forced password change, login throttling and session revocation.
-- Designed a server-side invoicing flow with transactions, row locking and stored calculation snapshots, so issued amounts do not change.
-- Wrote PowerShell and PHP regression suites covering security and billing behaviour, including headless-browser tests, run locally.
+- A role-based apartment management application (admin, manager, resident) in framework-less PHP with a custom MVC router, PDO and MariaDB (17 tables).
+- Authorization at route, role, object and building level, with CSRF protection on every state-changing request.
+- Authentication with Argon2id hashing, forced password change, login throttling and session revocation.
+- A server-side invoicing flow with transactions, row locking and stored calculation snapshots, so issued amounts do not change.
+- PowerShell and PHP regression suites covering security and billing behaviour, including headless-browser tests, run locally.
 
 ## Backend techniques in the code
 
@@ -43,7 +43,7 @@ The repository starts from an existing application, which was then hardened, cor
 
 One-person water allowance; no electricity billing, online payment, invoice cancellation or refunds; no notifications; no maintenance-request or contract management; Vietnamese interface only.
 
-## Questions to prepare for
+## Discussion topics
 
 1. What happens between an HTTP request and the HTML response?
 2. Why does the role check live in the controller constructor, and object checks in the action?

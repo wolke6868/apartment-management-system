@@ -65,7 +65,7 @@ $noisyPng = encoded('imagepng', picture(120, 120, true));
 put('truncated.png', substr($noisyPng, 0, intdiv(strlen($noisyPng), 2)));
 $noisyWebp = encoded('imagewebp', picture(120, 120, true));
 put('truncated.webp', substr($noisyWebp, 0, intdiv(strlen($noisyWebp), 2)));
-// WebP is refused before decoding (Lead decision, PROMPT 008B): complete container with damaged data
+// WebP is refused before decoding (design decision): complete container with damaged data
 put('corrupt.webp', substr($noisyWebp, 0, 30) . str_repeat("\xFF", strlen($noisyWebp) - 30));
 put('header-only.jpg', substr($jpeg, 0, 24));
 put('exact5mb.jpg', $jpeg . str_repeat("\0", 5 * 1024 * 1024 - strlen($jpeg)));

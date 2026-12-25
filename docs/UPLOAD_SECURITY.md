@@ -38,7 +38,7 @@ WebP, SVG, GIF, HTML, PHP, file nén, ảnh bị cắt hoặc lỗi đều bị 
 
 PHP cần extension `fileinfo`, `gd` (JPEG, PNG) và nên có `exif`.
 
-**Vì sao chưa hỗ trợ WebP:** với một số file WebP hỏng, `libgd` đi kèm PHP 8.2.12 dừng request bằng fatal error không bắt được. WebP bị loại theo phần mở rộng và MIME, **trước khi gọi bộ giải mã** (quyết định của Lead Agent, PROMPT 008B). Chỉ bật lại sau khi có bộ giải mã đã được kiểm chứng.
+**Vì sao chưa hỗ trợ WebP:** với một số file WebP hỏng, `libgd` đi kèm PHP 8.2.12 dừng request bằng fatal error không bắt được. WebP bị loại theo phần mở rộng và MIME, **trước khi gọi bộ giải mã** (quyết định thiết kế). Chỉ bật lại sau khi có bộ giải mã đã được kiểm chứng.
 
 ## 3. Mã hóa lại
 
@@ -98,7 +98,7 @@ Thư mục `app\images\`, `app\public\uploads\`, `app\public\images\avatars\` đ
 
 Database có thể còn tên file cũ; giao diện hiển thị placeholder.
 
-Chuyển đổi trong tương lai (cần phê duyệt riêng):
+Chuyển đổi trong tương lai (chưa thực hiện):
 
 1. Sao lưu database và ba thư mục cũ.
 2. Người vận hành xác nhận từng ảnh đúng chủ sở hữu.
@@ -181,7 +181,7 @@ Cần `php` trong `PATH` và không có `.local\media.ini`. Cả hai script **n�
 - `test-upload-security.ps1`: 239 PASS, 1 BLOCKED (symbolic link: Windows không cho tài khoản này tạo), ngày 2026-12-24.
 - `test-browser-forms.ps1`: Edge headless gửi các form ảnh và CSV; mọi host ngoài `127.0.0.1` bị chặn. 13/13.
 
-Đổi kỳ vọng có chủ đích theo PROMPT 008B: các ca WebP từ "được nhận" thành "bị từ chối trước khi giải mã".
+Đổi kỳ vọng có chủ đích khi ngừng hỗ trợ WebP: các ca WebP từ "được nhận" thành "bị từ chối trước khi giải mã".
 
 ## 13. Giới hạn còn lại
 
