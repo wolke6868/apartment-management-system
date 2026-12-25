@@ -122,7 +122,7 @@ docs/           documentation
 > Verified only on Windows 11 with an existing XAMPP installation, on the development machine (including a clone in a folder whose path contains spaces). It has not been tried on another computer, Linux or macOS.
 
 ```powershell
-git clone <repository-url> apartment-management-system
+git clone https://github.com/wolke6868/apartment-management-system.git
 cd apartment-management-system
 Set-ExecutionPolicy -Scope Process RemoteSigned   # only if PowerShell blocks scripts; this window only
 .\scripts\setup-local.ps1
@@ -215,6 +215,8 @@ Measures implemented in the code. They have been checked by the project's own te
 
 ## License and credits
 
-No licence has been chosen for the original code of this project, so no permission to reuse it is granted here.
+This project was developed as an individual academic project and is published for portfolio and educational review purposes.
+
+No open-source license is granted for the original project source code. Third-party libraries remain subject to their respective licenses.
 
 Third-party libraries and fonts keep their own licences (MIT, Apache-2.0, CC BY 4.0, SIL OFL 1.1); the licence texts are next to the files in [app/public/vendor/](app/public/vendor/), and the list is in [docs/THIRD_PARTY_DEPENDENCIES.md](docs/THIRD_PARTY_DEPENDENCIES.md).
