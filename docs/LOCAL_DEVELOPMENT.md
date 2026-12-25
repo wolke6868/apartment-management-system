@@ -16,8 +16,8 @@ Script **không cài gì vào hệ thống**, không sửa biến môi trường
 ## 2. Clone, setup, chạy
 
 ```powershell
-git clone <địa chỉ repository> apartment
-cd apartment
+git clone https://github.com/wolke6868/apartment-management-system.git
+cd apartment-management-system
 Set-ExecutionPolicy -Scope Process RemoteSigned   # nếu PowerShell chặn script; chỉ áp dụng cho cửa sổ này
 .\scripts\setup-local.ps1
 ```
