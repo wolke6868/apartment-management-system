@@ -120,8 +120,8 @@ try {
     Invoke-TestSql "CREATE DATABASE $scratch CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
     $madeScratch = $true
     $baseline = "$Repo\.runtime\tmp\baseline-schema.sql"
-    $text = (& git -C $Repo show 'p0-authorization-v1:database/schema.sql') -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw 'cannot read the baseline schema from the tag' }
+    $text = (& git -C $Repo show '3b964d66d35715d5093fbbb17878860e90b45666:database/schema.sql') -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw 'cannot read the baseline schema from the Git history (a full clone is needed)' }
     [IO.File]::WriteAllText($baseline, $text)
     Invoke-TestSqlFile $baseline $scratch | Out-Null
     Invoke-TestSql @"
